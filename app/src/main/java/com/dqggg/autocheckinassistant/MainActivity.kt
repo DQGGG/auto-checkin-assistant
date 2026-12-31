@@ -5,10 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -18,6 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.room.Room
+import com.dqggg.autocheckinassistant.data.AppDatabase
+import com.dqggg.autocheckinassistant.data.PlatformDao
+import com.dqggg.autocheckinassistant.data.PlatformEntity
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,6 +40,12 @@ private data class Destination(val label: String, val icon: ImageVector)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AutoCheckinApp() {
+    val context = LocalContext.current
+    val database = remember(context) {
+        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "auto-checkin.db").build()
+    }
+    val dao = remember(database) { database.platformDao() }
+    val platforms by dao.observeAll().collectAsState(initial = emptyList())
     val destinations = listOf(
         Destination("概览", Icons.Default.Dashboard),
         Destination("平台", Icons.Default.Language),
@@ -56,8 +71,8 @@ private fun AutoCheckinApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    0 -> OverviewScreen(onManagePlatforms = { selected = 1 })
-                    1 -> PlatformsScreen()
+                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 })
+                    1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen()
                     else -> SettingsScreen()
                 }
@@ -67,7 +82,7 @@ private fun AutoCheckinApp() {
 }
 
 @Composable
-private fun OverviewScreen(onManagePlatforms: () -> Unit) {
+private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatforms: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -80,20 +95,18 @@ private fun OverviewScreen(onManagePlatforms: () -> Unit) {
         item {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("今日签到状态", style = MaterialTheme.typography.titleMedium)
-                    Text("尚未配置平台", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("添加平台后，这里将显示成功、待执行和失败数量。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onManagePlatforms) { Text("添加签到平台") }
+                    Text("平台配置", style = MaterialTheme.typography.titleMedium)
+                    Text("$platformCount 个平台", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("$enabledCount 个已启用 · 尚未接入实际签到执行器", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onManagePlatforms) { Text("管理签到平台") }
                 }
             }
         }
-        item { Text("执行能力", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        item { FeatureCard("网站签到", "优先使用平台允许的接口或网页流程。", Icons.Default.Language) }
-        item { FeatureCard("App 自动操作", "通过用户授权的 Android 无障碍服务执行界面操作。", Icons.Default.CheckCircle) }
-        item { FeatureCard("定时任务", "规划 WorkManager 与 AlarmManager 调度及失败补跑。", Icons.Default.CalendarMonth) }
-        item {
-            Text("当前为第一阶段基础框架，尚未连接真实签到平台。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        item { FeatureCard("网站签到", "后续优先接入平台允许的接口或网页流程。", Icons.Default.Language) }
+        item { FeatureCard("App 自动操作", "后续通过用户主动授权的 Android 无障碍服务执行。", Icons.Default.CheckCircle) }
+        item { FeatureCard("定时任务", "后续接入后台调度、开机恢复和失败补跑。", Icons.Default.CalendarMonth) }
+        item { Text("第二阶段已实现本地平台配置保存；真实签到执行尚未启用。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -111,26 +124,95 @@ private fun FeatureCard(title: String, description: String, icon: ImageVector) {
 }
 
 @Composable
-private fun PlatformsScreen() {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("签到平台", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("平台适配器将以独立模块接入，避免新增平台时改动核心调度逻辑。")
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("还没有添加平台", fontWeight = FontWeight.SemiBold)
-                Text("第一阶段先搭建平台管理入口；真实登录授权和签到能力将在后续阶段实现。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = {}, enabled = false) { Text("添加平台（开发中）") }
+private fun PlatformsScreen(dao: PlatformDao, platforms: List<PlatformEntity>) {
+    val scope = rememberCoroutineScope()
+    var showAddDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("签到平台", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("配置保存在本机数据库中", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = { showAddDialog = true }) { Text("添加平台") }
+        }
+        if (platforms.isEmpty()) {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("还没有添加平台", fontWeight = FontWeight.SemiBold)
+                    Text("可以先添加网站或 Android App 的名称。登录凭据和自动化授权将在后续阶段单独配置。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { showAddDialog = true }) { Text("添加第一个平台") }
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(platforms, key = { it.id }) { platform ->
+                    ElevatedCard(Modifier.fillMaxWidth()) {
+                        ListItem(
+                            headlineContent = { Text(platform.name, fontWeight = FontWeight.SemiBold) },
+                            supportingContent = {
+                                Column {
+                                    Text(if (platform.platformType == "网站") "网站平台" else "Android App")
+                                    if (platform.entryUrl.isNotBlank()) Text(platform.entryUrl, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                    Text(if (platform.enabled) "已启用（尚未执行签到）" else "已停用", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                            },
+                            leadingContent = { Icon(if (platform.platformType == "网站") Icons.Default.Language else Icons.Default.CheckCircle, contentDescription = null) },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = platform.enabled, onCheckedChange = { enabled ->
+                                        scope.launch { dao.update(platform.copy(enabled = enabled)) }
+                                    })
+                                    IconButton(onClick = { scope.launch { dao.delete(platform) } }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "删除平台")
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
+    if (showAddDialog) AddPlatformDialog(
+        onDismiss = { showAddDialog = false },
+        onSave = { name, type, url ->
+            scope.launch { dao.insert(PlatformEntity(name = name.trim(), platformType = type, entryUrl = url.trim())) }
+            showAddDialog = false
+        }
+    )
+}
+
+@Composable
+private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf("网站") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加签到平台") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("平台名称") }, singleLine = true)
+                Text("平台类型", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = type == "网站", onClick = { type = "网站" }, label = { Text("网站") })
+                    FilterChip(selected = type == "Android App", onClick = { type = "Android App" }, label = { Text("Android App") })
+                }
+                OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
+                Text("目前只保存平台资料，不会登录或执行签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(name, type, url) }, enabled = name.isNotBlank()) { Text("保存") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
 }
 
 @Composable
 private fun RecordsScreen() {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("签到记录", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("执行时间、平台、结果、失败原因和积分变化将在数据库模块完成后记录。")
-        AssistChip(onClick = {}, label = { Text("暂无记录") }, enabled = false)
+        Text("执行记录将在签到执行器和调度模块接入后自动写入。")
+        AssistChip(onClick = {}, label = { Text("暂无执行记录") }, enabled = false)
     }
 }
 
@@ -138,10 +220,12 @@ private fun RecordsScreen() {
 private fun SettingsScreen() {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务将在第三阶段接入，并由用户主动授权。") })
+        ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务尚未接入，启用前会明确展示权限用途。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("后台任务") }, supportingContent = { Text("定时调度、开机恢复和网络补跑将在第四阶段实现。") })
+        ListItem(headlineContent = { Text("后台任务") }, supportingContent = { Text("WorkManager 调度将在后续阶段实现。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.0.0 · 第一阶段框架") })
+        ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置使用 Room 数据库存储在本机。") })
+        HorizontalDivider()
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.0.0 · 第二阶段开发版") })
     }
 }
