@@ -229,15 +229,17 @@ private fun RecordsScreen(records: List<CheckinRecordEntity>) {
 
 @Composable
 private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
-    var scheduled by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("auto_checkin_settings", 0) }
+    var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后仅写入调度记录，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { scheduled = it; onScheduleChanged(it) }) })
+        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后仅写入调度记录，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
         ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务尚未接入，启用前会明确展示权限用途。") })
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.2.0 · 第三阶段开发版") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.2.1 · 第三阶段维护版") })
     }
 }
