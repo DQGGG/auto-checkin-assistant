@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Language
@@ -26,6 +25,8 @@ import androidx.room.Room
 import com.dqggg.autocheckinassistant.data.AppDatabase
 import com.dqggg.autocheckinassistant.data.PlatformDao
 import com.dqggg.autocheckinassistant.data.PlatformEntity
+import com.dqggg.autocheckinassistant.data.CheckinRecordEntity
+import com.dqggg.autocheckinassistant.scheduler.CheckinScheduler
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -42,10 +43,13 @@ private data class Destination(val label: String, val icon: ImageVector)
 private fun AutoCheckinApp() {
     val context = LocalContext.current
     val database = remember(context) {
-        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "auto-checkin.db").build()
+        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "auto-checkin.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
     }
     val dao = remember(database) { database.platformDao() }
     val platforms by dao.observeAll().collectAsState(initial = emptyList())
+    val records by database.checkinRecordDao().observeRecent().collectAsState(initial = emptyList())
     val destinations = listOf(
         Destination("概览", Icons.Default.Dashboard),
         Destination("平台", Icons.Default.Language),
@@ -71,10 +75,10 @@ private fun AutoCheckinApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 })
+                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context) })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
-                    2 -> RecordsScreen()
-                    else -> SettingsScreen()
+                    2 -> RecordsScreen(records = records)
+                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) })
                 }
             }
         }
@@ -82,12 +86,8 @@ private fun AutoCheckinApp() {
 }
 
 @Composable
-private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatforms: () -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatforms: () -> Unit, onRunOnce: () -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("今日概览", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("统一管理网站与应用的签到任务", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -97,16 +97,19 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("平台配置", style = MaterialTheme.typography.titleMedium)
                     Text("$platformCount 个平台", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("$enabledCount 个已启用 · 尚未接入实际签到执行器", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onManagePlatforms) { Text("管理签到平台") }
+                    Text("$enabledCount 个已启用 · 当前仅调度与记录，尚未执行真实签到", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onManagePlatforms) { Text("管理签到平台") }
+                        OutlinedButton(onClick = onRunOnce, enabled = enabledCount > 0) { Text("立即检查") }
+                    }
                 }
             }
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         item { FeatureCard("网站签到", "后续优先接入平台允许的接口或网页流程。", Icons.Default.Language) }
         item { FeatureCard("App 自动操作", "后续通过用户主动授权的 Android 无障碍服务执行。", Icons.Default.CheckCircle) }
-        item { FeatureCard("定时任务", "后续接入后台调度、开机恢复和失败补跑。", Icons.Default.CalendarMonth) }
-        item { Text("第二阶段已实现本地平台配置保存；真实签到执行尚未启用。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { FeatureCard("后台任务", "已接入 WorkManager：联网后按约 6 小时周期触发调度。", Icons.Default.CalendarMonth) }
+        item { Text("注意：本阶段只验证调度链路并写入“未执行”记录，不会登录或操作任何平台。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -159,12 +162,8 @@ private fun PlatformsScreen(dao: PlatformDao, platforms: List<PlatformEntity>) {
                             leadingContent = { Icon(if (platform.platformType == "网站") Icons.Default.Language else Icons.Default.CheckCircle, contentDescription = null) },
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Switch(checked = platform.enabled, onCheckedChange = { enabled ->
-                                        scope.launch { dao.update(platform.copy(enabled = enabled)) }
-                                    })
-                                    IconButton(onClick = { scope.launch { dao.delete(platform) } }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "删除平台")
-                                    }
+                                    Switch(checked = platform.enabled, onCheckedChange = { enabled -> scope.launch { dao.update(platform.copy(enabled = enabled)) } })
+                                    IconButton(onClick = { scope.launch { dao.delete(platform) } }) { Icon(Icons.Default.Delete, contentDescription = "删除平台") }
                                 }
                             }
                         )
@@ -208,24 +207,37 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
 }
 
 @Composable
-private fun RecordsScreen() {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("签到记录", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("执行记录将在签到执行器和调度模块接入后自动写入。")
-        AssistChip(onClick = {}, label = { Text("暂无执行记录") }, enabled = false)
+private fun RecordsScreen(records: List<CheckinRecordEntity>) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text("签到记录", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        if (records.isEmpty()) {
+            item { Text("暂无执行记录。可在概览页点击“立即检查”测试调度链路。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else {
+            items(records, key = { it.id }) { record ->
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(record.platformName, fontWeight = FontWeight.SemiBold)
+                        Text(record.status, color = MaterialTheme.colorScheme.primary)
+                        Text(record.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(record.createdAt)), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
+    var scheduled by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后仅写入调度记录，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { scheduled = it; onScheduleChanged(it) }) })
+        HorizontalDivider()
         ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务尚未接入，启用前会明确展示权限用途。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("后台任务") }, supportingContent = { Text("WorkManager 调度将在后续阶段实现。") })
+        ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置使用 Room 数据库存储在本机。") })
-        HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.0.0 · 第二阶段开发版") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.2.0 · 第三阶段开发版") })
     }
 }
