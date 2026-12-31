@@ -97,7 +97,7 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("平台配置", style = MaterialTheme.typography.titleMedium)
                     Text("$platformCount 个平台", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("$enabledCount 个已启用 · 已接入适配器调度链路，当前为安全空操作模式", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$enabledCount 个已启用 · 已接入网站入口连通性预检；尚未执行真实签到", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onManagePlatforms) { Text("管理签到平台") }
                         OutlinedButton(onClick = onRunOnce, enabled = enabledCount > 0) { Text("立即检查") }
@@ -106,10 +106,10 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
             }
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        item { FeatureCard("网站签到", "已建立网站适配器入口；真实平台尚未接入。", Icons.Default.Language) }
-        item { FeatureCard("App 自动操作", "已建立 App 适配器入口；无障碍服务尚未接入。", Icons.Default.CheckCircle) }
+        item { FeatureCard("网站签到", "已接入网站入口连通性预检；需要具体平台规则才能实现签到。", Icons.Default.Language) }
+        item { FeatureCard("App 自动操作", "Android App 自动操作尚未接入，等待用户明确授权。", Icons.Default.CheckCircle) }
         item { FeatureCard("后台任务", "WorkManager 联网后按约 6 小时触发适配器调度。", Icons.Default.CalendarMonth) }
-        item { Text("注意：当前使用安全空操作适配器，仅验证 Worker → 适配器注册表 → 记录链路；不会登录、联网访问或操作任何平台。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("注意：网站平台会进行入口连通性预检（仅 GET 页面，不登录、不提交签到）；Android App 仍为安全空操作。任何“待签到”或“连接正常”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -198,7 +198,7 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
                     FilterChip(selected = type == "Android App", onClick = { type = "Android App" }, label = { Text("Android App") })
                 }
                 OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
-                Text("目前保存平台资料。当前适配器为安全空操作，不会登录或执行真实签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("网站平台会检查入口页面是否可响应，但不会登录或提交签到；Android App 暂不执行自动操作。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { Button(onClick = { onSave(name, type, url) }, enabled = name.isNotBlank()) { Text("保存") } },
@@ -240,6 +240,6 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.3.0 · 第四阶段适配器框架") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.4.0 · 第五阶段网站连通性预检") })
     }
 }

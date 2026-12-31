@@ -1,42 +1,72 @@
 package com.dqggg.autocheckinassistant.scheduler.adapter
 
 import com.dqggg.autocheckinassistant.data.PlatformEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
-/**
- * All platform integrations enter through this interface.
- * Implementations must respect platform terms and never bypass human verification.
- */
 interface CheckinAdapter {
     suspend fun execute(platform: PlatformEntity): CheckinAdapterResult
 }
 
-data class CheckinAdapterResult(
-    val status: String,
-    val detail: String
-)
+data class CheckinAdapterResult(val status: String, val detail: String)
 
-/**
- * Safe baseline adapter: deliberately performs no network, login, or UI actions.
- * Replace with a platform-specific implementation only after the user configures
- * an authorized target and the required execution method.
- */
-private class SafeNoopAdapter(
-    private val platformLabel: String
-) : CheckinAdapter {
+/** Checks a configured website entry page only; it never submits a sign-in request. */
+private class WebsiteReachabilityAdapter : CheckinAdapter {
     override suspend fun execute(platform: PlatformEntity): CheckinAdapterResult =
-        CheckinAdapterResult(
-            status = "未执行",
-            detail = "${platformLabel}适配器入口已调用；当前为安全空操作模式，未联网、未登录、未操作平台。"
-        )
+        withContext(Dispatchers.IO) {
+            val rawUrl = platform.entryUrl.trim()
+            if (rawUrl.isBlank()) return@withContext CheckinAdapterResult(
+                "待配置", "尚未填写网站入口地址；未发起网络请求，也未执行签到。"
+            )
+            val url = try {
+                URL(rawUrl)
+            } catch (_: Exception) {
+                return@withContext CheckinAdapterResult("配置错误", "网站地址格式无效；未发起网络请求。")
+            }
+            if (url.protocol != "https" && url.protocol != "http") {
+                return@withContext CheckinAdapterResult("配置错误", "仅允许 HTTP/HTTPS 网站地址；未发起网络请求。")
+            }
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.4.0")
+                }
+                val code = connection.responseCode
+                val message = connection.responseMessage ?: "无状态说明"
+                CheckinAdapterResult(
+                    if (code in 200..399) "待签到" else "连接失败",
+                    "网站入口连通性检查：HTTP $code（$message）。本次仅检查页面响应，未登录、未提交签到请求，不能视为签到成功。"
+                )
+            } catch (error: Exception) {
+                CheckinAdapterResult(
+                    "连接失败",
+                    "网站入口连接检查失败（\${error.javaClass.simpleName}）；未提交任何签到操作。"
+                )
+            } finally {
+                connection?.disconnect()
+            }
+        }
+}
+
+private class SafeNoopAdapter : CheckinAdapter {
+    override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
+        "待授权", "Android App 自动操作尚未接入；未启动其他应用或执行任何界面操作。"
+    )
 }
 
 object CheckinAdapterRegistry {
-    private val websiteAdapter: CheckinAdapter = SafeNoopAdapter("网站")
-    private val androidAppAdapter: CheckinAdapter = SafeNoopAdapter("Android App")
+    private val websiteAdapter: CheckinAdapter = WebsiteReachabilityAdapter()
+    private val androidAppAdapter: CheckinAdapter = SafeNoopAdapter()
     private val unsupportedAdapter: CheckinAdapter = object : CheckinAdapter {
         override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
-            status = "不支持",
-            detail = "暂不支持的平台类型：${platform.platformType}。未执行任何操作。"
+            "不支持", "暂不支持的平台类型：\${platform.platformType}。未执行任何操作。"
         )
     }
 
