@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import androidx.room.Room
 import com.dqggg.autocheckinassistant.data.AppDatabase
 import com.dqggg.autocheckinassistant.data.CheckinRecordEntity
+import com.dqggg.autocheckinassistant.scheduler.adapter.CheckinAdapterRegistry
 
 class CheckinWorker(
     appContext: Context,
@@ -20,13 +21,21 @@ class CheckinWorker(
 
         return try {
             val enabledPlatforms = database.platformDao().getEnabled()
-            enabledPlatforms.forEach { platform ->
+            for (platform in enabledPlatforms) {
+                val result = try {
+                    CheckinAdapterRegistry.adapterFor(platform.platformType).execute(platform)
+                } catch (error: Exception) {
+                    com.dqggg.autocheckinassistant.scheduler.adapter.CheckinAdapterResult(
+                        status = "失败",
+                        detail = "适配器执行异常：${error.javaClass.simpleName}。未记录账号凭据。"
+                    )
+                }
                 database.checkinRecordDao().insert(
                     CheckinRecordEntity(
                         platformId = platform.id,
                         platformName = platform.name,
-                        status = "未执行",
-                        detail = "调度已触发；实际签到执行器尚未接入，本次未登录或操作平台。"
+                        status = result.status,
+                        detail = result.detail
                     )
                 )
             }

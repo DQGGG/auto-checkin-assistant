@@ -97,7 +97,7 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("平台配置", style = MaterialTheme.typography.titleMedium)
                     Text("$platformCount 个平台", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("$enabledCount 个已启用 · 当前仅调度与记录，尚未执行真实签到", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$enabledCount 个已启用 · 已接入适配器调度链路，当前为安全空操作模式", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onManagePlatforms) { Text("管理签到平台") }
                         OutlinedButton(onClick = onRunOnce, enabled = enabledCount > 0) { Text("立即检查") }
@@ -106,10 +106,10 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
             }
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        item { FeatureCard("网站签到", "后续优先接入平台允许的接口或网页流程。", Icons.Default.Language) }
-        item { FeatureCard("App 自动操作", "后续通过用户主动授权的 Android 无障碍服务执行。", Icons.Default.CheckCircle) }
-        item { FeatureCard("后台任务", "已接入 WorkManager：联网后按约 6 小时周期触发调度。", Icons.Default.CalendarMonth) }
-        item { Text("注意：本阶段只验证调度链路并写入“未执行”记录，不会登录或操作任何平台。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { FeatureCard("网站签到", "已建立网站适配器入口；真实平台尚未接入。", Icons.Default.Language) }
+        item { FeatureCard("App 自动操作", "已建立 App 适配器入口；无障碍服务尚未接入。", Icons.Default.CheckCircle) }
+        item { FeatureCard("后台任务", "WorkManager 联网后按约 6 小时触发适配器调度。", Icons.Default.CalendarMonth) }
+        item { Text("注意：当前使用安全空操作适配器，仅验证 Worker → 适配器注册表 → 记录链路；不会登录、联网访问或操作任何平台。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -198,7 +198,7 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
                     FilterChip(selected = type == "Android App", onClick = { type = "Android App" }, label = { Text("Android App") })
                 }
                 OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
-                Text("目前只保存平台资料，不会登录或执行签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("目前保存平台资料。当前适配器为安全空操作，不会登录或执行真实签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { Button(onClick = { onSave(name, type, url) }, enabled = name.isNotBlank()) { Text("保存") } },
@@ -234,12 +234,12 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
     var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后仅写入调度记录，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
+        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
         ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务尚未接入，启用前会明确展示权限用途。") })
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.2.1 · 第三阶段维护版") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.3.0 · 第四阶段适配器框架") })
     }
 }
