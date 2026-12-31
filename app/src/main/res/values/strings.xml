@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zero_run_accessibility_description">仅识别零跑 App 是否切换到前台；不读取页面内容、不执行点击或手势、不控制车辆。</string>
+</resources>

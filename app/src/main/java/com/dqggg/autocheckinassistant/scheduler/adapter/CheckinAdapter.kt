@@ -55,6 +55,13 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
         }
 }
 
+private class ZeroRunPendingAdapter : CheckinAdapter {
+    override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
+        "待识别",
+        "零跑 App（com.dahua.leapmotor）已配置前台识别框架；后台调度不会启动应用或模拟点击。请在用户主动打开零跑 App 后由无障碍服务识别前台事件；当前未执行签到。"
+    )
+}
+
 private class SafeNoopAdapter : CheckinAdapter {
     override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
         "待授权", "Android App 自动操作尚未接入；未启动其他应用或执行任何界面操作。"
@@ -64,6 +71,7 @@ private class SafeNoopAdapter : CheckinAdapter {
 object CheckinAdapterRegistry {
     private val websiteAdapter: CheckinAdapter = WebsiteReachabilityAdapter()
     private val androidAppAdapter: CheckinAdapter = SafeNoopAdapter()
+    private val zeroRunAdapter: CheckinAdapter = ZeroRunPendingAdapter()
     private val unsupportedAdapter: CheckinAdapter = object : CheckinAdapter {
         override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
             "不支持", "暂不支持的平台类型：\${platform.platformType}。未执行任何操作。"
@@ -73,6 +81,7 @@ object CheckinAdapterRegistry {
     fun adapterFor(platformType: String): CheckinAdapter = when (platformType) {
         "网站" -> websiteAdapter
         "Android App" -> androidAppAdapter
+        "零跑App" -> zeroRunAdapter
         else -> unsupportedAdapter
     }
 }

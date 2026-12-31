@@ -1,6 +1,8 @@
 package com.dqggg.autocheckinassistant
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -78,7 +80,7 @@ private fun AutoCheckinApp() {
                     0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context) })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen(records = records)
-                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) })
+                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
                 }
             }
         }
@@ -107,9 +109,9 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         item { FeatureCard("网站签到", "已接入网站入口连通性预检；需要具体平台规则才能实现签到。", Icons.Default.Language) }
-        item { FeatureCard("App 自动操作", "Android App 自动操作尚未接入，等待用户明确授权。", Icons.Default.CheckCircle) }
+        item { FeatureCard("零跑 App 自动识别", "已准备无障碍前台识别框架；当前仅识别零跑 App 是否打开，不会自动点击或执行签到。", Icons.Default.CheckCircle) }
         item { FeatureCard("后台任务", "WorkManager 联网后按约 6 小时触发适配器调度。", Icons.Default.CalendarMonth) }
-        item { Text("注意：网站平台会进行入口连通性预检（仅 GET 页面，不登录、不提交签到）；Android App 仍为安全空操作。任何“待签到”或“连接正常”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("注意：网站平台仅做入口连通性预检；零跑 App 当前仅提供前台识别框架，不会自动点击或提交签到。任何“待签到”或“已识别”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -154,7 +156,7 @@ private fun PlatformsScreen(dao: PlatformDao, platforms: List<PlatformEntity>) {
                             headlineContent = { Text(platform.name, fontWeight = FontWeight.SemiBold) },
                             supportingContent = {
                                 Column {
-                                    Text(if (platform.platformType == "网站") "网站平台" else "Android App")
+                                    Text(when (platform.platformType) { "网站" -> "网站平台"; "零跑App" -> "零跑汽车官方 App"; else -> "Android App" })
                                     if (platform.entryUrl.isNotBlank()) Text(platform.entryUrl, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                     Text(if (platform.enabled) "已启用（尚未执行签到）" else "已停用", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -196,9 +198,11 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = type == "网站", onClick = { type = "网站" }, label = { Text("网站") })
                     FilterChip(selected = type == "Android App", onClick = { type = "Android App" }, label = { Text("Android App") })
+                    FilterChip(selected = type == "零跑App", onClick = { type = "零跑App"; name = "零跑App" }, label = { Text("零跑App") })
                 }
-                OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
-                Text("网站平台会检查入口页面是否可响应，但不会登录或提交签到；Android App 暂不执行自动操作。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (type == "网站") OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
+                if (type == "零跑App") Text("目标应用包名：com.dahua.leapmotor。添加后可在设置中开启无障碍服务；当前版本只识别应用前台打开事件，不会执行签到点击。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("网站平台仅检查入口页面；零跑 App 当前只做前台识别，不登录、不点击、不提交签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { Button(onClick = { onSave(name, type, url) }, enabled = name.isNotBlank()) { Text("保存") } },
@@ -228,7 +232,7 @@ private fun RecordsScreen(records: List<CheckinRecordEntity>) {
 }
 
 @Composable
-private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
+private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibilitySettings: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("auto_checkin_settings", 0) }
     var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
@@ -236,10 +240,12 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("自动化权限") }, supportingContent = { Text("无障碍服务尚未接入，启用前会明确展示权限用途。") })
+        ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("开启后仅监听包名 com.dahua.leapmotor 的前台窗口切换事件，不读取页面内容、不模拟点击、不控制车辆。") })
+        OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("打开系统无障碍设置") }
+        Text("请在系统设置中手动启用“自动签到助手”无障碍服务。授权可随时关闭；本版本尚未实现零跑 App 的实际签到动作。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.4.0 · 第五阶段网站连通性预检") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.5.0 · 零跑 App 前台识别框架") })
     }
 }
