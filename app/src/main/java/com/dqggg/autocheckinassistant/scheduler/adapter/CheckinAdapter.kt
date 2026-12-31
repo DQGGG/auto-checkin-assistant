@@ -26,7 +26,7 @@ private class SafeNoopAdapter(
     override suspend fun execute(platform: PlatformEntity): CheckinAdapterResult =
         CheckinAdapterResult(
             status = "未执行",
-            detail = "$platformLabel适配器入口已调用；当前为安全空操作模式，未联网、未登录、未操作平台。"
+            detail = "${platformLabel}适配器入口已调用；当前为安全空操作模式，未联网、未登录、未操作平台。"
         )
 }
 
