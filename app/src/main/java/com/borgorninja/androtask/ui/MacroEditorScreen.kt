@@ -61,14 +61,17 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
         while (true) {
             delay(250)
             val svcRec = MacroAccessibilityService.isRecording
-            if (isRecording != svcRec) isRecording = svcRec
-            if (isRecording) {
+            // Sync while recording and once more after stop so the final events are not lost.
+            // Compare contents, not only size: text edits update the last recorded step in place.
+            if (svcRec || isRecording) {
                 val captured = MacroAccessibilityService.recordedSteps.toList()
-                if (captured.size != steps.size) {
+                    .map { it.copy(macroId = macroId) }
+                if (captured != steps.toList()) {
                     steps.clear()
-                    steps.addAll(captured.map { it.copy(macroId = macroId) })
+                    steps.addAll(captured)
                 }
             }
+            if (isRecording != svcRec) isRecording = svcRec
         }
     }
 
