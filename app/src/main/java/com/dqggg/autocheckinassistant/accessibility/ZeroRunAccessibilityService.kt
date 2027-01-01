@@ -1,6 +1,14 @@
 package com.dqggg.autocheckinassistant.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
@@ -12,12 +20,18 @@ import org.json.JSONObject
 class ZeroRunAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var replayBusy = false
+    private var overlayView: LinearLayout? = null
+    private var overlayStatus: TextView? = null
+    private var dragX = 0
+    private var dragY = 0
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         if (e.packageName?.toString() != TARGET_PACKAGE) return
         val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        when (prefs.getString(KEY_MODE, MODE_IDLE)) {
+        val mode = prefs.getString(KEY_MODE, MODE_IDLE)
+        if (mode == MODE_IDLE) hideOverlay() else showOrUpdateOverlay(mode ?: MODE_IDLE)
+        when (mode) {
             MODE_RECORD -> if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) recordClick(e)
             MODE_REPLAY -> if (!replayBusy) {
                 replayBusy = true
@@ -50,6 +64,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
             prefs.edit().putString(KEY_MODE, MODE_IDLE)
                 .putString(KEY_RESULT, "回放步骤已执行完毕；请人工确认零跑 App 是否显示签到成功。").apply()
             replayBusy = false
+            hideOverlay()
             return
         }
         val step = steps.optJSONObject(cursor)
@@ -67,6 +82,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         root.recycle()
         if (!clicked) { stopReplay("第 ${cursor + 1} 步控件拒绝点击，已暂停。"); return }
         prefs.edit().putInt(KEY_CURSOR, cursor + 1).apply()
+        updateOverlayText("正在回放 · ${cursor + 1}/${steps.length()}")
         handler.postDelayed({ performNextRecordedClick() }, 900)
     }
 
@@ -95,9 +111,56 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
             .putString(KEY_MODE, MODE_IDLE).putString(KEY_RESULT, message).apply()
         replayBusy = false
+        hideOverlay()
     }
 
     override fun onInterrupt() { stopReplay("无障碍服务被系统中断。") }
+
+    override fun onDestroy() { hideOverlay(); super.onDestroy() }
+
+
+    private fun showOrUpdateOverlay(mode: String) {
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        val total = prefs.getInt(KEY_STEP_COUNT, 0)
+        val cursor = prefs.getInt(KEY_CURSOR, 0)
+        val label = if (mode == MODE_RECORD) "正在录制 · 已记录 $total 步" else "正在回放 · ${minOf(cursor + 1, maxOf(total, 1))}/$total"
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (overlayView != null) { updateOverlayText(label); return }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(18, 12, 14, 12)
+            background = GradientDrawable().apply { setColor(Color.rgb(25, 48, 48)); cornerRadius = 48f; setStroke(2, Color.rgb(70, 150, 130)) }
+        }
+        val status = TextView(this).apply { text = label; setTextColor(Color.WHITE); textSize = 13f; setPadding(0, 0, 14, 0) }
+        val stop = TextView(this).apply {
+            text = "停止"; setTextColor(Color.WHITE); textSize = 13f; setPadding(12, 5, 12, 5)
+            background = GradientDrawable().apply { setColor(Color.rgb(183, 104, 55)); cornerRadius = 28f }
+            setOnClickListener {
+                prefs.edit().putString(KEY_MODE, MODE_IDLE).putString(KEY_RESULT, "已通过悬浮窗手动停止。").apply()
+                replayBusy = false; hideOverlay()
+            }
+        }
+        container.addView(status); container.addView(stop)
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 18; y = 180 }
+        container.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> { dragX = event.rawX.toInt() - params.x; dragY = event.rawY.toInt() - params.y; true }
+                MotionEvent.ACTION_MOVE -> { params.x = (event.rawX.toInt() - dragX).coerceAtLeast(0); params.y = (event.rawY.toInt() - dragY).coerceAtLeast(0); try { wm.updateViewLayout(container, params) } catch (_: Exception) {}; true }
+                else -> false
+            }
+        }
+        try { wm.addView(container, params); overlayView = container; overlayStatus = status } catch (_: Exception) { }
+    }
+
+    private fun updateOverlayText(value: String) { handler.post { overlayStatus?.text = value } }
+
+    private fun hideOverlay() {
+        val view = overlayView ?: return
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view) } catch (_: Exception) { }
+        overlayView = null; overlayStatus = null
+    }
 
     companion object {
         const val TARGET_PACKAGE = "com.dahua.leapmotor"
