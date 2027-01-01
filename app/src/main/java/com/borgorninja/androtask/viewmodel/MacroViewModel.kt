@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.borgorninja.androtask.MacroAccessibilityService
+import com.borgorninja.androtask.MacroAlarmReceiver
 import com.borgorninja.androtask.AppLogger
 import com.borgorninja.androtask.data.*
 import kotlinx.coroutines.flow.*
@@ -122,9 +123,21 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Scheduling ────────────────────────────────────────────────────────────
     fun addTrigger(t: ScheduledTrigger, onDone: (Long) -> Unit = {}) {
-        viewModelScope.launch { onDone(repo.addTrigger(t)) }
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val id = repo.addTrigger(t)
+            MacroAlarmReceiver.schedule(app, id, t.macroId, t.hourOfDay, t.minute, t.repeatDays)
+            AppLogger.i("Schedule", "Scheduled trigger saved for macro " + t.macroId)
+            onDone(id)
+        }
     }
-    fun removeTrigger(id: Long) { viewModelScope.launch { repo.removeTrigger(id) } }
+    fun removeTrigger(trigger: ScheduledTrigger) {
+        viewModelScope.launch {
+            MacroAlarmReceiver.cancel(getApplication<Application>(), trigger.id, trigger.macroId)
+            repo.removeTrigger(trigger.id)
+            AppLogger.i("Schedule", "Scheduled trigger cancelled: " + trigger.id)
+        }
+    }
     fun getTriggersForMacro(id: Long): Flow<List<ScheduledTrigger>> =
         repo.getTriggersForMacro(id)
 
