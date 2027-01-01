@@ -23,8 +23,12 @@ class MainActivity : ComponentActivity() {
         AppLogger.i("Main", "App started")
         createNotificationChannel()
 
-        if (Settings.canDrawOverlays(this))
-            startService(Intent(this, FloatingOverlayService::class.java))
+        if (Settings.canDrawOverlays(this)) {
+            val overlayIntent = Intent(this, FloatingOverlayService::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+                startForegroundService(overlayIntent)
+            else startService(overlayIntent)
+        }
 
         setContent {
             AndroTaskTheme {
