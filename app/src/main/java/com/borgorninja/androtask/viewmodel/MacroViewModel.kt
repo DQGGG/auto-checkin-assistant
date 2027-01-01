@@ -120,7 +120,7 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                 MacroStep(macroId = 0, stepIndex = 1, type = StepType.TAP,
                     targetPackage = target, nodeText = "我的"),
                 MacroStep(macroId = 0, stepIndex = 2, type = StepType.WAIT,
-                    duration = 20000L, targetPackage = target, nodeText = "立即签到"),
+                    duration = 20000L, targetPackage = target, nodeText = "立即签到|赚能量"),
                 MacroStep(macroId = 0, stepIndex = 3, type = StepType.TAP,
                     targetPackage = target, nodeText = "立即签到"),
                 MacroStep(macroId = 0, stepIndex = 4, type = StepType.WAIT,
