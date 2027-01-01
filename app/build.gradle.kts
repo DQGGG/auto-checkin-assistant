@@ -15,6 +15,7 @@ android {
         versionCode = 12
         versionName = "1.7.3"
     }
+    buildFeatures { buildConfig = true }
     buildTypes {
         release {
             isMinifyEnabled = false
