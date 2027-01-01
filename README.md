@@ -39,3 +39,6 @@ CI 构建只验证 APK 能否编译打包，不等同于真实手机或零跑 Ap
 ## 来源与许可
 
 核心录制回放框架来源于 [BorgorNinja/AndroTask](https://github.com/BorgorNinja/AndroTask)，原项目采用 MIT License。本项目保留上游来源说明，新增改造部分按 MIT 许可发布。
+
+
+当前版本：2.0.8。零跑签到仅将「签到成功 / 已签到」作为明确结果依据，不再将「赚能量」导航文字推断为成功。
