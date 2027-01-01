@@ -34,6 +34,7 @@ class MacroAccessibilityService : AccessibilityService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastRecordedAt: Long = 0L
     @Volatile private var lastMatchedConditionText: String? = null
+    @Volatile private var zeroRunSignInAttempted: Boolean = false
 
     override fun onServiceConnected() {
         instance = this
@@ -195,6 +196,7 @@ class MacroAccessibilityService : AccessibilityService() {
         }
         isPlaying = true
         lastMatchedConditionText = null
+        zeroRunSignInAttempted = false
         currentStepNumber = 0
         currentStepTotal = steps.size
         scope.launch {
@@ -273,7 +275,20 @@ class MacroAccessibilityService : AccessibilityService() {
                         isPlaying = false
                     } else {
                         lastMatchedConditionText = found
-                        AppLogger.i("CheckIn", "页面条件已满足：${found}")
+                        if (step.targetPackage == "com.dahua.leapmotor" &&
+                            step.nodeText.contains("签到成功") && found == "赚能量") {
+                            val resultText = if (zeroRunSignInAttempted) {
+                                "签到操作后已进入「赚能量」页面，签到结果已确认"
+                            } else {
+                                "检测到「赚能量」页面，判断为今日此前已签到，已跳过重复操作"
+                            }
+                            AppLogger.i("CheckIn", "零跑签到结果：${resultText}")
+                        } else if (step.targetPackage == "com.dahua.leapmotor" &&
+                            (found == "签到成功" || found == "已签到")) {
+                            AppLogger.i("CheckIn", "零跑签到结果：页面显示「${found}」")
+                        } else {
+                            AppLogger.i("CheckIn", "页面条件已满足：${found}")
+                        }
                     }
                 } else {
                     AppLogger.d("Dispatch","Wait ${dur}ms")
@@ -292,6 +307,11 @@ class MacroAccessibilityService : AccessibilityService() {
                     if (result != "success") {
                         AppLogger.e("Play", "Safe pause at step " + (step.stepIndex + 1) + ": " + result)
                         isPlaying = false
+                    } else if (step.type == StepType.TAP &&
+                        step.targetPackage == "com.dahua.leapmotor" &&
+                        step.nodeText == "立即签到") {
+                        zeroRunSignInAttempted = true
+                        AppLogger.i("CheckIn", "已点击「立即签到」，正在等待页面确认结果")
                     }
                     delay(100)
                     return
