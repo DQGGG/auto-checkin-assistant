@@ -70,6 +70,13 @@ class ZeroRunAccessibilityService : AccessibilityService() {
 
     private fun performNextRecordedClick() {
         val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        // Re-check the user-controlled mode before every queued step so a stop cannot be followed by another click.
+        if (prefs.getString(KEY_MODE, MODE_IDLE) != MODE_REPLAY) {
+            handler.removeCallbacksAndMessages(null)
+            replayBusy = false
+            hideOverlay()
+            return
+        }
         val steps = try { JSONArray(prefs.getString(KEY_STEPS, "[]")) } catch (_: Exception) { JSONArray() }
         val cursor = prefs.getInt(KEY_CURSOR, 0)
         if (cursor >= steps.length()) {
