@@ -23,7 +23,7 @@ class CheckinWorker(
             val enabledPlatforms = database.platformDao().getEnabled()
             for (platform in enabledPlatforms) {
                 val result = try {
-                    CheckinAdapterRegistry.adapterFor(platform.platformType).execute(platform)
+                    CheckinAdapterRegistry.adapterFor(platform.platformType, applicationContext).execute(platform)
                 } catch (error: Exception) {
                     com.dqggg.autocheckinassistant.scheduler.adapter.CheckinAdapterResult(
                         status = "失败",
