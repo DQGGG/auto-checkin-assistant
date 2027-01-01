@@ -36,7 +36,7 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
                     readTimeout = 10_000
                     instanceFollowRedirects = false
                     useCaches = false
-                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.7.3")
+                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.7.4")
                 }
                 val code = connection.responseCode
                 val message = connection.responseMessage ?: "无状态说明"
