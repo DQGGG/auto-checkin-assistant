@@ -1,7 +1,7 @@
 package com.borgorninja.androtask.ui
 
 import android.content.Intent
-import android.provider.设置
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,7 +21,7 @@ import com.borgorninja.androtask.AppLogger
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun 设置Screen(navController: NavController) {
+fun SettingsScreen(navController: NavController) {
     val context = LocalContext.current
 
     Scaffold(
@@ -50,14 +50,14 @@ fun 设置Screen(navController: NavController) {
             InstalledAppPickerCard()
 
             // 运行权限
-            设置Card(title = "运行权限", icon = Icons.Default.Security) {
+            SettingsCard(title = "运行权限", icon = Icons.Default.Security) {
                 Text(
                     "录制和执行自动化任务需要以下权限。",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                设置Button("无障碍服务", Icons.Default.Accessibility) {
-                    context.startActivity(Intent(设置.ACTION_ACCESSIBILITY_SETTINGS))
+                SettingsButton("无障碍服务", Icons.Default.Accessibility) {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 Spacer(Modifier.height(6.dp))
                 设置Button("显示在其他应用上层", Icons.Default.Layers) {
