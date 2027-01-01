@@ -105,8 +105,21 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
     // ── Playback ──────────────────────────────────────────────────────────────
     fun playMacro(macroId: Long, startFromStep: Int = 0) {
         viewModelScope.launch {
-            val svc = MacroAccessibilityService.instance ?: return@launch
             val mws = repo.getMacroWithSteps(macroId) ?: return@launch
+            if (!mws.macro.isEnabled) {
+                AppLogger.w("Play", "Skipped disabled macro: " + mws.macro.name)
+                return@launch
+            }
+            var svc: MacroAccessibilityService? = null
+            for (attempt in 0 until 30) {
+                svc = MacroAccessibilityService.instance
+                if (svc != null) break
+                kotlinx.coroutines.delay(300)
+            }
+            if (svc == null) {
+                AppLogger.e("Play", "Accessibility service is not connected; playback cancelled")
+                return@launch
+            }
             val targetPackage = mws.steps.firstOrNull { it.targetPackage.isNotBlank() }?.targetPackage
             if (targetPackage != null) {
                 val appContext = getApplication<Application>()
@@ -115,12 +128,23 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                     AppLogger.e("Play", "Target app is not installed: " + targetPackage)
                     return@launch
                 }
-                launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                appContext.startActivity(launchIntent)
+                try {
+                    launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    appContext.startActivity(launchIntent)
+                } catch (e: Exception) {
+                    AppLogger.e("Play", "Unable to launch target app: " + e.message)
+                    return@launch
+                }
                 var foreground = false
                 for (attempt in 0 until 20) {
                     kotlinx.coroutines.delay(300)
-                    if (svc.rootInActiveWindow?.packageName?.toString() == targetPackage) {
+                    val root = svc.rootInActiveWindow
+                    val isTargetForeground = try {
+                        root?.packageName?.toString() == targetPackage
+                    } finally {
+                        root?.recycle()
+                    }
+                    if (isTargetForeground) {
                         foreground = true
                         break
                     }
