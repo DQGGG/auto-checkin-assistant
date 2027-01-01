@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Arrow返回
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -83,7 +83,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = SurfaceDark, titleContentColor = OnBg),
                 navigationIcon = {
-                    IconButton(onClick = { navController.pop返回Stack() }) {
+                    IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.Arrow返回, "返回", tint = OnBg)
                     }
                 }
