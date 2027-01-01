@@ -187,6 +187,10 @@ class MacroAccessibilityService : AccessibilityService() {
                         currentStepNumber = i + 1
                         val delayMs = step.delayBefore.coerceAtLeast(0L)
                         if (delayMs > 0) { AppLogger.d("Play", "Delay ${delayMs}ms"); delay(delayMs) }
+                        if (!isPlaying) {
+                            AppLogger.i("Play", "Playback stopped before step ${step.stepIndex + 1}")
+                            return@launch
+                        }
                         dispatchStep(step, scaleX, scaleY, speedMultiplier)
                         if (!isPlaying) {
                             AppLogger.w("Play", "Playback aborted after step ${step.stepIndex + 1}; an action failed or playback was stopped")
