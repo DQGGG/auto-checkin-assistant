@@ -248,9 +248,14 @@ private fun isZeroRunAccessibilityEnabled(context: android.content.Context): Boo
 
 private fun startZeroRunMode(context: android.content.Context, mode: String) {
     val prefs = context.getSharedPreferences("zero_run_accessibility", 0)
+    val previousMode = prefs.getString("workflow_mode", "idle")
     val editor = prefs.edit().putString("workflow_mode", mode).putInt("workflow_cursor", 0)
     if (mode == "record") editor.putString("workflow_steps", "[]").putInt("workflow_step_count", 0).putString("workflow_result", "")
     if (mode == "replay") editor.putString("workflow_result", "")
+    if (mode == "idle" && previousMode == "record") {
+        val count = prefs.getInt("workflow_step_count", 0)
+        editor.putString("workflow_result", "录制已停止，已在本机保存 $count 步。")
+    }
     editor.apply()
 }
 
@@ -296,9 +301,9 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
         HorizontalDivider()
         Text("签到流程录制与回放", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("先开始录制，再在零跑 App 中手动走一遍目标流程，回到本应用停止录制。回放只执行唯一匹配的语义控件；页面变化、控件歧义或受保护操作会安全暂停。回放结束不代表签到成功，必须人工核实。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onStartRecording, modifier = Modifier.fillMaxWidth()) { Text("开始录制并打开零跑 App") }
-        OutlinedButton(onClick = onStopRecording, modifier = Modifier.fillMaxWidth()) { Text("停止并保存录制流程") }
-        OutlinedButton(onClick = onReplay, modifier = Modifier.fillMaxWidth()) { Text("回放已保存流程") }
+        Button(onClick = onStartRecording, enabled = workflowMode == "idle", modifier = Modifier.fillMaxWidth()) { Text("开始录制并打开零跑 App") }
+        OutlinedButton(onClick = onStopRecording, enabled = workflowMode == "record", modifier = Modifier.fillMaxWidth()) { Text("停止并保存录制流程") }
+        OutlinedButton(onClick = onReplay, enabled = workflowMode == "idle" && workflowStepCount > 0, modifier = Modifier.fillMaxWidth()) { Text("回放已保存流程") }
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
