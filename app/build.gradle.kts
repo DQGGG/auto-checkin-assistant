@@ -14,8 +14,8 @@ android {
         applicationId = "com.dqggg.autocheckinassistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.0.5"
+        versionCode = 26
+        versionName = "2.0.6"
     }
 
     buildTypes {
