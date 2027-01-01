@@ -115,21 +115,27 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         val wantedId = step.optString("viewId")
         val wantedText = step.optString("text")
         val wantedDescription = step.optString("description")
+        val matches = mutableListOf<AccessibilityNodeInfo>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
+        queue.add(AccessibilityNodeInfo.obtain(root))
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             val idMatch = wantedId.isNotBlank() && node.viewIdResourceName == wantedId
-            val textMatch = wantedText.isNotBlank() && node.text?.toString() == wantedText
-            val descriptionMatch = wantedDescription.isNotBlank() && node.contentDescription?.toString() == wantedDescription
+            val textMatch = wantedId.isBlank() && wantedText.isNotBlank() && node.text?.toString() == wantedText
+            val descriptionMatch = wantedId.isBlank() && wantedDescription.isNotBlank() && node.contentDescription?.toString() == wantedDescription
             if (node.isEnabled && node.isClickable && (idMatch || textMatch || descriptionMatch)) {
-                queue.forEach { it.recycle() }
-                return node
+                matches.add(node)
+            } else {
+                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+                node.recycle()
             }
-            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
-            if (node !== root) node.recycle()
         }
-        return null
+        // Ambiguous selectors must never trigger a guessed click.
+        if (matches.size != 1) {
+            matches.forEach { it.recycle() }
+            return null
+        }
+        return matches.single()
     }
 
     private fun stopReplay(message: String) {
