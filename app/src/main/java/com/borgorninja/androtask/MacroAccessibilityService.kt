@@ -29,6 +29,7 @@ class MacroAccessibilityService : AccessibilityService() {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var wakeLock: PowerManager.WakeLock? = null
+    private var lastRecordedAt: Long = 0L
 
     override fun onServiceConnected() {
         instance = this
@@ -41,7 +42,39 @@ class MacroAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* passive recording unused */ }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!isRecording || event == null || isPlaying) return
+        if (event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) return
+        val targetPackage = getSharedPreferences("automation_prefs", Context.MODE_PRIVATE)
+            .getString("selected_target_package", null).orEmpty()
+        if (targetPackage.isBlank() || event.packageName?.toString() != targetPackage) return
+        val node = event.source ?: return
+        try {
+            val bounds = android.graphics.Rect()
+            node.getBoundsInScreen(bounds)
+            val nodeText = node.text?.toString().orEmpty()
+            val description = node.contentDescription?.toString().orEmpty()
+            val viewId = node.viewIdResourceName.orEmpty()
+            val className = node.className?.toString().orEmpty()
+            if (viewId.isBlank() && nodeText.isBlank() && description.isBlank()) return
+            val now = System.currentTimeMillis()
+            recordedSteps.add(MacroStep(
+                macroId = 0, stepIndex = recordedSteps.size,
+                type = if (event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) StepType.LONG_PRESS else StepType.TAP,
+                x = bounds.centerX().toFloat(), y = bounds.centerY().toFloat(),
+                delayBefore = if (lastRecordedAt == 0L) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
+                targetPackage = targetPackage, viewId = viewId, nodeText = nodeText,
+                contentDescription = description, className = className
+            ))
+            lastRecordedAt = now
+            AppLogger.i("Record", "Captured semantic click: " + (viewId.ifBlank { nodeText.ifBlank { description } }))
+        } catch (e: Exception) {
+            AppLogger.w("Record", "Accessibility capture failed: " + e.message)
+        } finally {
+            node.recycle()
+        }
+    }
 
     // ── Playback ──────────────────────────────────────────────────────────────
     fun playSteps(
