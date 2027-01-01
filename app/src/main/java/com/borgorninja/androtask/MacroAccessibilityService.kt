@@ -47,13 +47,40 @@ class MacroAccessibilityService : AccessibilityService() {
         if (!isRecording || event == null || isPlaying) return
         if (event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
             event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED &&
-            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) return
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) return
         val targetPackage = getSharedPreferences("automation_prefs", Context.MODE_PRIVATE)
             .getString("selected_target_package", null).orEmpty()
         if (targetPackage.isBlank() || event.packageName?.toString() != targetPackage) return
         val sourceNode = event.source ?: return
         var actionNode: AccessibilityNodeInfo? = null
         try {
+            // Capture completed text-field values for replay, but never store password fields.
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                if (sourceNode.isPassword) return
+                val value = sourceNode.text?.toString().orEmpty()
+                if (value.isBlank()) return
+                val viewId = sourceNode.viewIdResourceName.orEmpty()
+                val className = sourceNode.className?.toString().orEmpty()
+                val now = System.currentTimeMillis()
+                val previous = recordedSteps.lastOrNull()
+                if (previous?.type == StepType.TYPE_TEXT &&
+                    previous.targetPackage == targetPackage &&
+                    previous.viewId == viewId &&
+                    previous.className == className) {
+                    recordedSteps[recordedSteps.lastIndex] = previous.copy(text = value)
+                } else {
+                    recordedSteps.add(MacroStep(
+                        macroId = 0, stepIndex = recordedSteps.size,
+                        type = StepType.TYPE_TEXT, text = value,
+                        targetPackage = targetPackage, viewId = viewId,
+                        className = className
+                    ))
+                }
+                lastRecordedAt = now
+                AppLogger.i("Record", "Captured text input (" + value.length + " characters); password fields excluded")
+                return
+            }
             var candidate: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(sourceNode)
             val isScrollEvent = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
             repeat(8) {
