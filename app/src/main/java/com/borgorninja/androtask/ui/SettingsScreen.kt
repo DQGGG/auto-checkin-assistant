@@ -60,26 +60,26 @@ fun SettingsScreen(navController: NavController) {
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 Spacer(Modifier.height(6.dp))
-                设置Button("显示在其他应用上层", Icons.Default.Layers) {
-                    context.startActivity(Intent(设置.ACTION_MANAGE_OVERLAY_PERMISSION))
+                SettingsButton("显示在其他应用上层", Icons.Default.Layers) {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
                 }
             }
 
             // 运行日志 / Logs
-            设置Card(title = "运行日志", icon = Icons.Default.BugReport) {
+            SettingsCard(title = "运行日志", icon = Icons.Default.BugReport) {
                 val entryCount = remember { AppLogger.entries().size }
                 Text(
                     "$entryCount 条日志。",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                设置Button("View 运行日志 Log", Icons.Default.Terminal) {
+                SettingsButton("查看运行日志", Icons.Default.Terminal) {
                     navController.navigate("logs")
                 }
             }
 
             // 关于
-            设置Card(title = "关于", icon = Icons.Default.Info) {
+            SettingsCard(title = "关于", icon = Icons.Default.Info) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -90,7 +90,7 @@ fun SettingsScreen(navController: NavController) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "No-root macro recorder using Android 无障碍服务s.",
+                    "基于 Android 无障碍服务的免 Root 自动化工具。",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
             }
@@ -99,7 +99,7 @@ fun SettingsScreen(navController: NavController) {
 }
 
 @Composable
-private fun 设置Card(
+private fun SettingsCard(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit
@@ -125,7 +125,7 @@ private fun 设置Card(
 }
 
 @Composable
-private fun 设置Button(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun SettingsButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
