@@ -28,6 +28,7 @@ class MacroAccessibilityService : AccessibilityService() {
         @Volatile var isPlaying: Boolean = false
         @Volatile var currentStepNumber: Int = 0
         @Volatile var currentStepTotal: Int = 0
+        @Volatile var currentStepDescription: String = ""
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -197,6 +198,7 @@ class MacroAccessibilityService : AccessibilityService() {
         lastMatchedConditionText = null
         currentStepNumber = 0
         currentStepTotal = steps.size
+        currentStepDescription = "正在准备任务"
         if (steps.any { it.targetPackage == "com.dahua.leapmotor" }) {
             AppLogger.i("CheckIn", "本次零跑签到任务已启动，正在核验当前页面状态")
         }
@@ -228,6 +230,7 @@ class MacroAccessibilityService : AccessibilityService() {
                             return@launch
                         }
                         currentStepNumber = i + 1
+                        currentStepDescription = describeStep(step)
                         val delayMs = step.delayBefore.coerceAtLeast(0L)
                         if (delayMs > 0) { AppLogger.d("Play", "Delay ${delayMs}ms"); delay(delayMs) }
                         if (!isPlaying) {
@@ -247,6 +250,7 @@ class MacroAccessibilityService : AccessibilityService() {
                 AppLogger.e("Play", "Playback exception: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 isPlaying = false
+                currentStepDescription = if (currentStepNumber >= currentStepTotal && currentStepTotal > 0) "任务执行结束" else "任务已停止"
                 currentStepNumber = 0
                 currentStepTotal = 0
                 releaseWakeLock()
@@ -254,6 +258,25 @@ class MacroAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun describeStep(step: MacroStep): String {
+        val target = step.nodeText.ifBlank { step.contentDescription }.ifBlank { step.viewId }
+        return when (step.type) {
+            StepType.WAIT -> if (target.isNotBlank()) "等待页面出现「$target」" else "等待指定时间"
+            StepType.TAP -> if (target.isNotBlank()) "点击「$target」" else "执行点击操作"
+            StepType.LONG_PRESS -> if (target.isNotBlank()) "长按「$target」" else "执行长按操作"
+            StepType.SWIPE -> "执行滑动操作"
+            StepType.SCROLL_UP -> "向上滚动页面"
+            StepType.SCROLL_DOWN -> "向下滚动页面"
+            StepType.PINCH -> "执行缩放手势"
+            StepType.TYPE_TEXT -> "填写文本（不显示输入内容）"
+            StepType.BACK -> "返回上一页"
+            StepType.HOME -> "返回手机桌面"
+            StepType.RECENTS -> "打开最近任务"
+            StepType.NOTIFICATIONS -> "打开通知栏"
+            StepType.VOLUME_UP -> "调高音量"
+            StepType.VOLUME_DOWN -> "调低音量"
+        }
+    }
     fun stopPlayback() { isPlaying = false; AppLogger.i("Play", "stopPlayback() called") }
     fun replayStep(step: MacroStep) { scope.launch { dispatchStep(step, 1f, 1f, 1f) } }
 
