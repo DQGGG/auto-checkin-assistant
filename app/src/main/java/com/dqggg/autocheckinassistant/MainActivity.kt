@@ -232,7 +232,15 @@ private fun RecordsScreen(records: List<CheckinRecordEntity>) {
 }
 
 @Composable
-private fun startZeroRunMode(context: android.content.Context, mode: String) {\n    val prefs = context.getSharedPreferences("zero_run_accessibility", 0)\n    val editor = prefs.edit().putString("workflow_mode", mode).putInt("workflow_cursor", 0)\n    if (mode == "record") editor.putString("workflow_steps", "[]").putInt("workflow_step_count", 0)\n    editor.apply()\n}\n\n@Composable\nprivate fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibilitySettings: () -> Unit, onStartRecording: () -> Unit, onStopRecording: () -> Unit, onReplay: () -> Unit) {
+private fun startZeroRunMode(context: android.content.Context, mode: String) {
+    val prefs = context.getSharedPreferences("zero_run_accessibility", 0)
+    val editor = prefs.edit().putString("workflow_mode", mode).putInt("workflow_cursor", 0)
+    if (mode == "record") editor.putString("workflow_steps", "[]").putInt("workflow_step_count", 0)
+    editor.apply()
+}
+
+@Composable
+private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibilitySettings: () -> Unit, onStartRecording: () -> Unit, onStopRecording: () -> Unit, onReplay: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("auto_checkin_settings", 0) }
     var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
@@ -242,10 +250,16 @@ private fun startZeroRunMode(context: android.content.Context, mode: String) {\n
         HorizontalDivider()
         ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("开启后仅监听包名 com.dahua.leapmotor 的前台窗口切换事件，不读取页面内容、不模拟点击、不控制车辆。") })
         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("打开系统无障碍设置") }
-        Text("请在系统设置中手动启用“自动签到助手”无障碍服务。仅在目标 App 前台工作；录制内容保存在本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        HorizontalDivider()\n        Text("签到流程录制与回放", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)\n        Text("先开始录制，再在零跑 App 中手动完成一次签到，回到本应用停止录制。回放只重放已记录的可识别控件点击，不使用坐标、不操作车辆控制项。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        Button(onClick = onStartRecording, modifier = Modifier.fillMaxWidth()) { Text("开始录制并打开零跑 App") }\n        OutlinedButton(onClick = onStopRecording, modifier = Modifier.fillMaxWidth()) { Text("停止并保存录制流程") }\n        OutlinedButton(onClick = onReplay, modifier = Modifier.fillMaxWidth()) { Text("回放已保存流程") }
+        Text("请在系统设置中手动启用“自动签到助手”无障碍服务。仅在目标 App 前台工作；录制内容保存在本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider()
+        Text("签到流程录制与回放", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("先开始录制，再在零跑 App 中手动完成一次签到，回到本应用停止录制。回放只重放已记录的可识别控件点击，不使用坐标、不操作车辆控制项。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onStartRecording, modifier = Modifier.fillMaxWidth()) { Text("开始录制并打开零跑 App") }
+        OutlinedButton(onClick = onStopRecording, modifier = Modifier.fillMaxWidth()) { Text("停止并保存录制流程") }
+        OutlinedButton(onClick = onReplay, modifier = Modifier.fillMaxWidth()) { Text("回放已保存流程") }
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.5.0 · 零跑 App 前台识别框架") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.6.0 · 签到流程录制与安全回放") })
     }
 }
