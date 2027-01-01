@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.os.Handler
 import android.os.Looper
+import android.content.SharedPreferences
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
@@ -24,6 +25,16 @@ class ZeroRunAccessibilityService : AccessibilityService() {
     private var overlayStatus: TextView? = null
     private var dragX = 0
     private var dragY = 0
+    private val modeListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == KEY_MODE && prefs.getString(KEY_MODE, MODE_IDLE) == MODE_IDLE) {
+            handler.post { handler.removeCallbacksAndMessages(null); replayBusy = false; hideOverlay() }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(modeListener)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
@@ -42,20 +53,30 @@ class ZeroRunAccessibilityService : AccessibilityService() {
 
     private fun recordClick(event: AccessibilityEvent) {
         val source = event.source ?: return
-        val viewId = source.viewIdResourceName.orEmpty()
-        val text = source.text?.toString().orEmpty().take(160)
-        val description = source.contentDescription?.toString().orEmpty().take(160)
-        if ((viewId.isBlank() && text.isBlank() && description.isBlank()) ||
-            isSensitiveAction(viewId, text, description)) {
-            source.recycle()
-            return
-        }
-        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        val steps = try { JSONArray(prefs.getString(KEY_STEPS, "[]")) } catch (_: Exception) { JSONArray() }
-        steps.put(JSONObject().apply { put("viewId", viewId); put("text", text); put("description", description) })
-        prefs.edit().putString(KEY_STEPS, steps.toString()).putInt(KEY_STEP_COUNT, steps.length()).apply()
-        updateOverlayText("正在录制 · 已记录 ${steps.length()} 步")
-        source.recycle()
+        try {
+            // Click events can expose a text child instead of the actual clickable control.
+            var candidate: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(source)
+            while (candidate != null && !candidate.isClickable) {
+                val parent = candidate.parent
+                candidate.recycle()
+                candidate = parent
+            }
+            val target = candidate ?: return
+            val viewId = target.viewIdResourceName.orEmpty()
+            val text = target.text?.toString().orEmpty().take(160)
+            val description = target.contentDescription?.toString().orEmpty().take(160)
+            if ((viewId.isBlank() && text.isBlank() && description.isBlank()) || isSensitiveAction(viewId, text, description)) return
+            val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            val steps = try { JSONArray(prefs.getString(KEY_STEPS, "[]")) } catch (_: Exception) { JSONArray() }
+            val selector = JSONObject().apply { put("viewId", viewId); put("text", text); put("description", description) }
+            val previous = steps.optJSONObject(steps.length() - 1)
+            if (previous == null || previous.toString() != selector.toString()) {
+                steps.put(selector)
+                prefs.edit().putString(KEY_STEPS, steps.toString()).putInt(KEY_STEP_COUNT, steps.length()).apply()
+                updateOverlayText("正在录制 · 已记录 " + steps.length() + " 步")
+            }
+            target.recycle()
+        } finally { source.recycle() }
     }
 
     private fun isSensitiveAction(viewId: String, text: String, description: String): Boolean {
@@ -94,7 +115,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
             return
         }
         val root = rootInActiveWindow
-        if (step == null || root == null) { stopReplay("当前页面无法读取，回放已暂停。"); return }
+        if (root == null) { stopReplay("当前页面无法读取，回放已暂停。"); return }
         val target = findMatchingNode(root, step)
         if (target == null || !target.isClickable) {
             target?.recycle()
@@ -148,7 +169,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() { stopReplay("无障碍服务被系统中断。") }
 
-    override fun onDestroy() { hideOverlay(); super.onDestroy() }
+    override fun onDestroy() { getSharedPreferences(PREFERENCES, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(modeListener); handler.removeCallbacksAndMessages(null); replayBusy = false; hideOverlay(); super.onDestroy() }
 
 
     private fun showOrUpdateOverlay(mode: String) {
