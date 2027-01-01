@@ -1,5 +1,6 @@
 package com.borgorninja.androtask.ui
 
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.navigation.NavController
 import com.borgorninja.androtask.FloatingOverlayService
 import com.borgorninja.androtask.MacroAccessibilityService
 import com.borgorninja.androtask.data.MacroWithSteps
+import com.borgorninja.androtask.data.ScheduledTrigger
 import com.borgorninja.androtask.viewmodel.MacroViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +29,7 @@ import com.borgorninja.androtask.viewmodel.MacroViewModel
 fun HomeScreen(navController: NavController, vm: MacroViewModel) {
     val context  = LocalContext.current
     val macrosWS by vm.macrosWithSteps.collectAsState()
+    val triggers by vm.triggers.collectAsState()
 
     val accessOk  = isAccessibilityEnabled(context)
     val overlayOk = android.provider.Settings.canDrawOverlays(context)
@@ -129,7 +132,17 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                                 Toast.LENGTH_SHORT).show()
                         },
                         on删除 = { vm.deleteMacro(mws.macro.id) },
-                        onToggle = { vm.setMacroEnabled(mws.macro.id, it) }
+                        onToggle = { vm.setMacroEnabled(mws.macro.id, it) },
+                        triggers = triggers.filter { it.macroId == mws.macro.id },
+                        onAddSchedule = { hour, minute, days ->
+                            vm.addTrigger(ScheduledTrigger(
+                                macroId = mws.macro.id,
+                                hourOfDay = hour,
+                                minute = minute,
+                                repeatDays = days
+                            ))
+                        },
+                        onRemoveSchedule = { vm.removeTrigger(it) }
                     )
                 }
             }
@@ -143,10 +156,14 @@ fun MacroCard(
     onEdit: () -> Unit,
     on执行: () -> Unit,
     on删除: () -> Unit,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    triggers: List<ScheduledTrigger>,
+    onAddSchedule: (Int, Int, String) -> Unit,
+    onRemoveSchedule: (ScheduledTrigger) -> Unit
 ) {
     val macro        = mws.macro
     var confirm删除 by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -209,6 +226,41 @@ fun MacroCard(
                     tint = Color(0xFF666666), modifier = Modifier.size(20.dp))
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 38.dp, end = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("定时任务", color = OnBgVariant, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f))
+            TextButton(onClick = { showScheduleDialog = true }) { Text("添加定时") }
+        }
+        if (triggers.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(start = 50.dp, end = 12.dp, bottom = 10.dp)) {
+                triggers.forEach { trigger ->
+                    val dayNames = listOf("一", "二", "三", "四", "五", "六", "日")
+                    val daysText = trigger.repeatDays.split(",").mapNotNull { it.toIntOrNull() }
+                        .filter { it in 1..7 }.joinToString("、") { "周" + dayNames[it - 1] }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "%02d:%02d · %s".format(trigger.hourOfDay, trigger.minute, daysText),
+                            color = OnBg, style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { onRemoveSchedule(trigger) }) {
+                            Icon(Icons.Default.DeleteOutline, "删除定时",
+                                tint = Color(0xFF777777), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showScheduleDialog) {
+        ScheduleDialog(
+            onDismiss = { showScheduleDialog = false },
+            onSave = { hour, minute, days -> onAddSchedule(hour, minute, days) }
+        )
     }
 
     if (confirm删除) {
@@ -227,4 +279,61 @@ fun MacroCard(
             }
         )
     }
+}
+
+
+@Composable
+private fun ScheduleDialog(
+    onDismiss: () -> Unit,
+    onSave: (Int, Int, String) -> Unit
+) {
+    val context = LocalContext.current
+    var hour by remember { mutableIntStateOf(9) }
+    var minute by remember { mutableIntStateOf(0) }
+    val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+    val selectedDays = remember { mutableStateListOf(1, 2, 3, 4, 5, 6, 7) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardDark,
+        title = { Text("添加定时执行") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        TimePickerDialog(context, { _, h, m ->
+                            hour = h
+                            minute = m
+                        }, hour, minute, true).show()
+                    }
+                ) {
+                    Text("执行时间：%02d:%02d".format(hour, minute))
+                }
+                Text("重复日期", color = OnBgVariant, style = MaterialTheme.typography.labelMedium)
+                dayNames.forEachIndexed { index, day ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = selectedDays.contains(index + 1),
+                            onCheckedChange = { checked ->
+                                if (checked && !selectedDays.contains(index + 1)) selectedDays.add(index + 1)
+                                if (!checked) selectedDays.remove(index + 1)
+                            }
+                        )
+                        Text(day, color = OnBg)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selectedDays.isNotEmpty(),
+                onClick = {
+                    onSave(hour, minute, selectedDays.sorted().joinToString(","))
+                    onDismiss()
+                }
+            ) { Text("保存定时") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
 }
