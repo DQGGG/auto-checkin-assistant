@@ -89,7 +89,7 @@ fun SettingsScreen(navController: NavController) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("自动签到助手", style = MaterialTheme.typography.bodyMedium, color = OnBg)
-                    Text("v2.0.7", style = MaterialTheme.typography.bodyMedium, color = Green400)
+                    Text("v2.0.8", style = MaterialTheme.typography.bodyMedium, color = Green400)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
