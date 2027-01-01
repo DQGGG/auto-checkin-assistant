@@ -29,21 +29,21 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
     val macrosWS by vm.macrosWithSteps.collectAsState()
 
     val accessOk  = isAccessibilityEnabled(context)
-    val overlayOk = android.provider.Settings.canDrawOverlays(context)
+    val overlayOk = android.provider.设置.canDrawOverlays(context)
 
     Scaffold(
         containerColor = BgDark,
         topBar = {
             TopAppBar(
                 title = {
-                    Text("AndroTask",
+                    Text("自动签到助手",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, color = Green400)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark),
                 actions = {
                     IconButton(onClick = { navController.navigate("settings") }) {
-                        Icon(Icons.Default.Settings, "Settings", tint = OnBgVariant)
+                        Icon(Icons.Default.设置, "设置", tint = OnBgVariant)
                     }
                 }
             )
@@ -53,7 +53,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                 onClick = { navController.navigate("editor/0") },
                 containerColor = Green400,
                 contentColor   = Color(0xFF003300)
-            ) { Icon(Icons.Default.Add, "New macro") }
+            ) { Icon(Icons.Default.Add, "新建任务") }
         }
     ) { pad ->
         LazyColumn(
@@ -80,7 +80,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                             Icon(Icons.Default.Warning, null,
                                 tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(10.dp))
-                            Text("Permissions needed — tap to set up",
+                            Text("还需要配置运行权限，点击前往设置",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f))
@@ -99,9 +99,9 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.RadioButtonChecked, null,
                                 modifier = Modifier.size(56.dp), tint = OnBgVariant)
-                            Text("No macros yet",
+                            Text("还没有自动化任务",
                                 style = MaterialTheme.typography.titleMedium, color = OnBg)
-                            Text("Tap + to record your first macro",
+                            Text("点击右下角 +，创建并录制第一个任务",
                                 style = MaterialTheme.typography.bodySmall, color = OnBgVariant)
                         }
                     }
@@ -111,16 +111,16 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                     MacroCard(
                         mws      = mws,
                         onEdit   = { navController.navigate("editor/${mws.macro.id}") },
-                        onPlay   = {
+                        on执行   = {
                             if (!accessOk) {
                                 Toast.makeText(context,
-                                    "Enable Accessibility Service first!", Toast.LENGTH_LONG).show()
+                                    "请先开启无障碍服务。", Toast.LENGTH_LONG).show()
                                 navController.navigate("onboarding")
                                 return@MacroCard
                             }
                             if (MacroAccessibilityService.instance == null) {
                                 Toast.makeText(context,
-                                    "Accessibility service not connected. Re-enable it in settings.",
+                                    "无障碍服务尚未连接，请在系统设置中重新开启。",
                                     Toast.LENGTH_LONG).show()
                                 return@MacroCard
                             }
@@ -128,7 +128,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                             Toast.makeText(context, "▶ ${mws.macro.name}",
                                 Toast.LENGTH_SHORT).show()
                         },
-                        onDelete = { vm.deleteMacro(mws.macro.id) },
+                        on删除 = { vm.deleteMacro(mws.macro.id) },
                         onToggle = { vm.setMacroEnabled(mws.macro.id, it) }
                     )
                 }
@@ -141,12 +141,12 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
 fun MacroCard(
     mws: MacroWithSteps,
     onEdit: () -> Unit,
-    onPlay: () -> Unit,
-    onDelete: () -> Unit,
+    on执行: () -> Unit,
+    on删除: () -> Unit,
     onToggle: (Boolean) -> Unit
 ) {
     val macro        = mws.macro
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirm删除 by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -180,8 +180,8 @@ fun MacroCard(
                     fontWeight = FontWeight.SemiBold,
                     color      = if (macro.isEnabled) OnBg else OnBgVariant)
                 Text(
-                    "${mws.steps.size} step${if (mws.steps.size == 1) "" else "s"}" +
-                    (if (macro.loopCount > 1) "  ·  ×${macro.loopCount} loops" else ""),
+                    "${mws.个步骤.size} step${if (mws.个步骤.size == 1) "" else "s"}" +
+                    (if (macro.loopCount > 1) "  ·  ×${macro.loopCount} 次循环" else ""),
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
             }
@@ -196,34 +196,34 @@ fun MacroCard(
                 modifier = Modifier.padding(end = 4.dp)
             )
 
-            // Play
-            IconButton(onClick = onPlay) {
-                Icon(Icons.Default.PlayCircle, "Play",
+            // 执行
+            IconButton(onClick = on执行) {
+                Icon(Icons.Default.执行Circle, "执行",
                     tint     = if (macro.isEnabled) Green400 else OnBgVariant,
                     modifier = Modifier.size(36.dp))
             }
 
-            // Delete
-            IconButton(onClick = { confirmDelete = true }) {
-                Icon(Icons.Default.DeleteOutline, "Delete",
+            // 删除
+            IconButton(onClick = { confirm删除 = true }) {
+                Icon(Icons.Default.删除Outline, "删除",
                     tint = Color(0xFF666666), modifier = Modifier.size(20.dp))
             }
         }
     }
 
-    if (confirmDelete) {
+    if (confirm删除) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+            onDismissRequest = { confirm删除 = false },
             containerColor   = CardDark,
-            title = { Text("Delete \"${macro.name}\"?") },
-            text  = { Text("This can't be undone.", color = OnBgVariant) },
+            title = { Text("删除 \"${macro.name}\"?") },
+            text  = { Text("删除后无法恢复。", color = OnBgVariant) },
             confirmButton = {
-                TextButton(onClick = { onDelete(); confirmDelete = false }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { on删除(); confirm删除 = false }) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                TextButton(onClick = { confirm删除 = false }) { Text("取消") }
             }
         )
     }
