@@ -38,7 +38,7 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
                     readTimeout = 10_000
                     instanceFollowRedirects = false
                     useCaches = false
-                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.7.4")
+                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.7.5")
                 }
                 val code = connection.responseCode
                 val message = connection.responseMessage ?: "无状态说明"
@@ -85,7 +85,6 @@ private class SafeNoopAdapter : CheckinAdapter {
 object CheckinAdapterRegistry {
     private val websiteAdapter: CheckinAdapter = WebsiteReachabilityAdapter()
     private val androidAppAdapter: CheckinAdapter = SafeNoopAdapter()
-    private val zeroRunAdapter: CheckinAdapter = ZeroRunPendingAdapter()
     private val unsupportedAdapter: CheckinAdapter = object : CheckinAdapter {
         override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
             "不支持", "暂不支持的平台类型：${platform.platformType}。未执行任何操作。"
