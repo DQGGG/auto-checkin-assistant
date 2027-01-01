@@ -40,6 +40,8 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         val e = event ?: return
         if (e.packageName?.toString() != TARGET_PACKAGE) return
         val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        // Keep a local timestamp so the manual check can verify that the target app really reached foreground.
+        prefs.edit().putLong(KEY_LAST_SEEN, System.currentTimeMillis()).putBoolean(KEY_EVER_SEEN, true).apply()
         val mode = prefs.getString(KEY_MODE, MODE_IDLE)
         if (mode == MODE_IDLE) hideOverlay() else showOrUpdateOverlay(mode ?: MODE_IDLE)
         when (mode) {
