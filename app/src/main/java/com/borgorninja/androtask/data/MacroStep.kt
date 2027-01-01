@@ -43,5 +43,10 @@ data class MacroStep(
     val delayBefore: Long = 0L,
     val text: String  = "",    // used by TYPE_TEXT
     val label: String = "",    // optional user comment
-    val jitter: Long  = 0L    // random ±jitter ms added to delayBefore
+    val jitter: Long  = 0L,   // random ±jitter ms added to delayBefore
+    val targetPackage: String = "",
+    val viewId: String = "",
+    val nodeText: String = "",
+    val contentDescription: String = "",
+    val className: String = ""
 )
