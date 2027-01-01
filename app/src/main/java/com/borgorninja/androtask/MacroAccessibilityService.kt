@@ -61,17 +61,25 @@ class MacroAccessibilityService : AccessibilityService() {
                 val value = sourceNode.text?.toString().orEmpty()
                 val viewId = sourceNode.viewIdResourceName.orEmpty()
                 val className = sourceNode.className?.toString().orEmpty()
+                val bounds = android.graphics.Rect()
+                sourceNode.getBoundsInScreen(bounds)
+                val centerX = bounds.centerX().toFloat()
+                val centerY = bounds.centerY().toFloat()
                 val now = System.currentTimeMillis()
                 val previous = recordedSteps.lastOrNull()
-                if (previous?.type == StepType.TYPE_TEXT &&
+                val sameField = previous?.type == StepType.TYPE_TEXT &&
                     previous.targetPackage == targetPackage &&
                     previous.viewId == viewId &&
-                    previous.className == className) {
-                    recordedSteps[recordedSteps.lastIndex] = previous.copy(text = value)
+                    previous.className == className &&
+                    kotlin.math.abs(previous.x - centerX) < 8f &&
+                    kotlin.math.abs(previous.y - centerY) < 8f
+                if (sameField) {
+                    recordedSteps[recordedSteps.lastIndex] = previous!!.copy(text = value)
                 } else {
                     recordedSteps.add(MacroStep(
                         macroId = 0, stepIndex = recordedSteps.size,
                         type = StepType.TYPE_TEXT, text = value,
+                        x = centerX, y = centerY,
                         targetPackage = targetPackage, viewId = viewId,
                         className = className
                     ))
