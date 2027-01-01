@@ -26,6 +26,8 @@ class MacroAccessibilityService : AccessibilityService() {
         @Volatile var isRecording: Boolean = false
         val recordedSteps = CopyOnWriteArrayList<MacroStep>()
         @Volatile var isPlaying: Boolean = false
+        @Volatile var currentStepNumber: Int = 0
+        @Volatile var currentStepTotal: Int = 0
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -153,6 +155,8 @@ class MacroAccessibilityService : AccessibilityService() {
             return
         }
         isPlaying = true
+        currentStepNumber = 0
+        currentStepTotal = steps.size
         scope.launch {
             acquireWakeLock()
             AppLogger.i("Play", "Playback started — ${steps.size} steps, loops=$loopCount, speed=${speedMultiplier}x")
@@ -180,6 +184,7 @@ class MacroAccessibilityService : AccessibilityService() {
                             AppLogger.i("Play", "Playback stopped at step ${i+1}")
                             return@launch
                         }
+                        currentStepNumber = i + 1
                         val delayMs = step.delayBefore.coerceAtLeast(0L)
                         if (delayMs > 0) { AppLogger.d("Play", "Delay ${delayMs}ms"); delay(delayMs) }
                         dispatchStep(step, scaleX, scaleY, speedMultiplier)
@@ -194,7 +199,10 @@ class MacroAccessibilityService : AccessibilityService() {
             } catch (e: Exception) {
                 AppLogger.e("Play", "Playback exception: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
-                isPlaying = false; releaseWakeLock()
+                isPlaying = false
+                currentStepNumber = 0
+                currentStepTotal = 0
+                releaseWakeLock()
             }
         }
     }
