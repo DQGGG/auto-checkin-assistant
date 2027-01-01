@@ -84,6 +84,29 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val svc = MacroAccessibilityService.instance ?: return@launch
             val mws = repo.getMacroWithSteps(macroId) ?: return@launch
+            val targetPackage = mws.steps.firstOrNull { it.targetPackage.isNotBlank() }?.targetPackage
+            if (targetPackage != null) {
+                val appContext = getApplication<Application>()
+                val launchIntent = appContext.packageManager.getLaunchIntentForPackage(targetPackage)
+                if (launchIntent == null) {
+                    AppLogger.e("Play", "Target app is not installed: " + targetPackage)
+                    return@launch
+                }
+                launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(launchIntent)
+                var foreground = false
+                for (attempt in 0 until 20) {
+                    kotlinx.coroutines.delay(300)
+                    if (svc.rootInActiveWindow?.packageName?.toString() == targetPackage) {
+                        foreground = true
+                        break
+                    }
+                }
+                if (!foreground) {
+                    AppLogger.e("Play", "Safe pause: target app did not become foreground: " + targetPackage)
+                    return@launch
+                }
+            }
             svc.playSteps(
                 steps           = mws.steps,
                 loopCount       = mws.macro.loopCount,
