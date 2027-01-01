@@ -74,11 +74,32 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteMacro(id: Long) { viewModelScope.launch { repo.deleteMacro(id) } }
+    fun deleteMacro(id: Long) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val triggers = repo.getTriggersListForMacro(id)
+            triggers.forEach { MacroAlarmReceiver.cancel(app, it.id, it.macroId) }
+            repo.deleteTriggersForMacro(id)
+            repo.deleteMacro(id)
+            AppLogger.i("Schedule", "Deleted macro and cancelled " + triggers.size + " schedules: " + id)
+        }
+    }
 
-    // Fix #4: toggle enabled
+    // Keep Android alarms in sync with the macro's enabled state.
     fun setMacroEnabled(id: Long, enabled: Boolean) {
-        viewModelScope.launch { repo.setMacroEnabled(id, enabled) }
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val triggers = repo.getTriggersListForMacro(id)
+            if (enabled) {
+                triggers.forEach { t ->
+                    MacroAlarmReceiver.schedule(app, t.id, t.macroId, t.hourOfDay, t.minute, t.repeatDays)
+                }
+            } else {
+                triggers.forEach { t -> MacroAlarmReceiver.cancel(app, t.id, t.macroId) }
+            }
+            repo.setMacroEnabled(id, enabled)
+            AppLogger.i("Schedule", if (enabled) "Re-armed schedules for macro " + id else "Cancelled schedules for disabled macro " + id)
+        }
     }
 
     // ── Playback ──────────────────────────────────────────────────────────────
