@@ -57,9 +57,8 @@ class MacroAccessibilityService : AccessibilityService() {
         try {
             // Capture completed text-field values for replay, but never store password fields.
             if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
-                if (sourceNode.isPassword) return
+                if (sourceNode.isPassword || !sourceNode.isEditable) return
                 val value = sourceNode.text?.toString().orEmpty()
-                if (value.isBlank()) return
                 val viewId = sourceNode.viewIdResourceName.orEmpty()
                 val className = sourceNode.className?.toString().orEmpty()
                 val now = System.currentTimeMillis()
