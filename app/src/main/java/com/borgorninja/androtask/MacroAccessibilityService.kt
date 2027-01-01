@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.borgorninja.androtask.data.MacroStep
 import com.borgorninja.androtask.data.StepType
 import kotlinx.coroutines.*
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.resume
 
 class MacroAccessibilityService : AccessibilityService() {
@@ -23,7 +24,7 @@ class MacroAccessibilityService : AccessibilityService() {
         @Volatile var instance: MacroAccessibilityService? = null
             private set
         @Volatile var isRecording: Boolean = false
-        val recordedSteps = mutableListOf<MacroStep>()
+        val recordedSteps = CopyOnWriteArrayList<MacroStep>()
         @Volatile var isPlaying: Boolean = false
     }
 
@@ -64,6 +65,11 @@ class MacroAccessibilityService : AccessibilityService() {
             }
             actionNode = candidate
             val node = actionNode ?: return
+            val validActionNode = if (isScrollEvent) node.isScrollable else node.isClickable
+            if (!validActionNode) {
+                AppLogger.w("Record", "Ignored event: no actionable accessibility ancestor")
+                return
+            }
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
             val nodeText = node.text?.toString().orEmpty()
@@ -80,7 +86,7 @@ class MacroAccessibilityService : AccessibilityService() {
                     else -> StepType.TAP
                 },
                 x = bounds.centerX().toFloat(), y = bounds.centerY().toFloat(),
-                delayBefore = if (lastRecordedAt == 0L) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
+                delayBefore = if (recordedSteps.isEmpty()) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
                 targetPackage = targetPackage, viewId = viewId, nodeText = nodeText,
                 contentDescription = description, className = className
             ))
