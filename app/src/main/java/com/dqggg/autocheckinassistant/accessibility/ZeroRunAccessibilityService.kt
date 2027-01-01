@@ -65,7 +65,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
             val viewId = target.viewIdResourceName.orEmpty()
             val text = target.text?.toString().orEmpty().take(160)
             val description = target.contentDescription?.toString().orEmpty().take(160)
-            if ((viewId.isBlank() && text.isBlank() && description.isBlank()) || isSensitiveAction(viewId, text, description)) return
+            if ((viewId.isBlank() && text.isBlank() && description.isBlank()) || isSensitiveAction(viewId, text, description)) { target.recycle(); return }
             val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             val steps = try { JSONArray(prefs.getString(KEY_STEPS, "[]")) } catch (_: Exception) { JSONArray() }
             val selector = JSONObject().apply { put("viewId", viewId); put("text", text); put("description", description) }
