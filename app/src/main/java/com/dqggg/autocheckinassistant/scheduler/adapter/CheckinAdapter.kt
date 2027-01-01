@@ -1,6 +1,8 @@
 package com.dqggg.autocheckinassistant.scheduler.adapter
 
+import android.content.Context
 import com.dqggg.autocheckinassistant.data.PlatformEntity
+import com.dqggg.autocheckinassistant.accessibility.ZeroRunAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -55,11 +57,23 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
         }
 }
 
-private class ZeroRunPendingAdapter : CheckinAdapter {
-    override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
-        "待识别",
-        "零跑 App（com.dahua.leapmotor）已配置前台识别框架；后台调度不会启动应用或模拟点击。请在用户主动打开零跑 App 后由无障碍服务识别前台事件；当前未执行签到。"
-    )
+private class ZeroRunForegroundAdapter(private val context: Context) : CheckinAdapter {
+    override suspend fun execute(platform: PlatformEntity): CheckinAdapterResult {
+        val prefs = context.getSharedPreferences(ZeroRunAccessibilityService.PREFERENCES, Context.MODE_PRIVATE)
+        val lastSeen = prefs.getLong(ZeroRunAccessibilityService.KEY_LAST_SEEN, 0L)
+        val ageMs = System.currentTimeMillis() - lastSeen
+        return if (lastSeen > 0L && ageMs in 0..120_000L) {
+            CheckinAdapterResult(
+                "已识别前台",
+                "最近 ${ageMs / 1000} 秒内检测到零跑 App 进入前台。这里只确认应用前台识别正常，不代表已签到，也没有执行任何点击。"
+            )
+        } else {
+            CheckinAdapterResult(
+                "未检测到前台",
+                "最近 2 分钟内没有收到零跑 App 前台事件。请确认无障碍服务已启用，并在点击“立即检查”后让零跑 App 保持前台至少 5 秒。本次未执行签到。"
+            )
+        }
+    }
 }
 
 private class SafeNoopAdapter : CheckinAdapter {
@@ -78,10 +92,10 @@ object CheckinAdapterRegistry {
         )
     }
 
-    fun adapterFor(platformType: String): CheckinAdapter = when (platformType) {
+    fun adapterFor(platformType: String, context: Context): CheckinAdapter = when (platformType) {
         "网站" -> websiteAdapter
         "Android App" -> androidAppAdapter
-        "零跑App" -> zeroRunAdapter
+        "零跑App" -> ZeroRunForegroundAdapter(context.applicationContext)
         else -> unsupportedAdapter
     }
 }
