@@ -263,6 +263,6 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.7.0 · 流程录制、回放与运行悬浮窗") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.7.1 · 悬浮窗交互与回放安全修复") })
     }
 }
