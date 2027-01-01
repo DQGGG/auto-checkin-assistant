@@ -35,7 +35,7 @@ object CheckinScheduler {
 
     fun runOnce(context: Context) {
         val request = OneTimeWorkRequestBuilder<CheckinWorker>()
-            .setConstraints(networkConstraints)
+            // Manual checks also include local-only app recognition; do not block them on network availability.
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             MANUAL_WORK_NAME,
