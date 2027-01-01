@@ -150,6 +150,15 @@ class MacroAccessibilityService : AccessibilityService() {
             StepType.WAIT -> { AppLogger.d("Dispatch","Wait ${dur}ms"); delay(dur) }
 
             StepType.TAP, StepType.LONG_PRESS -> {
+                if (step.targetPackage.isNotBlank()) {
+                    val result = performSemanticAction(step)
+                    if (result != "success") {
+                        AppLogger.e("Play", "Safe pause at step " + (step.stepIndex + 1) + ": " + result)
+                        isPlaying = false
+                    }
+                    delay(100)
+                    return
+                }
                 val realDur = if (step.type == StepType.LONG_PRESS) maxOf(dur, 600L) else dur
                 val path = Path().apply { moveTo(x, y) }
                 val result = dispatchGestureAwait(
@@ -209,6 +218,40 @@ class MacroAccessibilityService : AccessibilityService() {
                 }
                 delay(150)
             }
+        }
+    }
+
+    private fun performSemanticAction(step: MacroStep): String {
+        val root = rootInActiveWindow ?: return "no active accessibility window"
+        try {
+            if (root.packageName?.toString() != step.targetPackage) return "target app is not foreground"
+            val matches = mutableListOf<AccessibilityNodeInfo>()
+            fun collect(node: AccessibilityNodeInfo) {
+                val selectorMatches = when {
+                    step.viewId.isNotBlank() -> node.viewIdResourceName == step.viewId
+                    step.nodeText.isNotBlank() -> node.text?.toString() == step.nodeText
+                    step.contentDescription.isNotBlank() -> node.contentDescription?.toString() == step.contentDescription
+                    else -> false
+                }
+                val classMatches = step.className.isBlank() || node.className?.toString() == step.className
+                if (selectorMatches && classMatches && node.isClickable) matches.add(AccessibilityNodeInfo.obtain(node))
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    collect(child)
+                    child.recycle()
+                }
+            }
+            collect(root)
+            try {
+                if (matches.isEmpty()) return "control not found"
+                if (matches.size != 1) return "ambiguous control match (" + matches.size + ")"
+                val action = if (step.type == StepType.LONG_PRESS) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+                return if (matches[0].performAction(action)) "success" else "accessibility action rejected"
+            } finally {
+                matches.forEach { it.recycle() }
+            }
+        } finally {
+            root.recycle()
         }
     }
 
