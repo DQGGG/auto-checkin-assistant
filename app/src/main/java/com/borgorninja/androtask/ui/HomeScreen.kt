@@ -34,6 +34,13 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
     val accessOk  = isAccessibilityEnabled(context)
     val overlayOk = android.provider.Settings.canDrawOverlays(context)
     val zeroRunInstalled = remember { context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor") != null }
+    var latestCheckInMessage by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            latestCheckInMessage = AppLogger.entries().lastOrNull { it.tag == "CheckIn" }?.message.orEmpty()
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
 
     Scaffold(
         containerColor = BgDark,
@@ -90,6 +97,27 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                                 modifier = Modifier.weight(1f))
                             Icon(Icons.Default.ChevronRight, null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
+                }
+            }
+
+            if (latestCheckInMessage.isNotBlank()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = CardDark)
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("最近签到状态", color = Green400,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelLarge)
+                            Text(latestCheckInMessage, color = OnBg,
+                                style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
