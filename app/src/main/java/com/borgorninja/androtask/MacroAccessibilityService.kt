@@ -45,7 +45,8 @@ class MacroAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!isRecording || event == null || isPlaying) return
         if (event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
-            event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) return
+            event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) return
         val targetPackage = getSharedPreferences("automation_prefs", Context.MODE_PRIVATE)
             .getString("selected_target_package", null).orEmpty()
         if (targetPackage.isBlank() || event.packageName?.toString() != targetPackage) return
@@ -61,7 +62,11 @@ class MacroAccessibilityService : AccessibilityService() {
             val now = System.currentTimeMillis()
             recordedSteps.add(MacroStep(
                 macroId = 0, stepIndex = recordedSteps.size,
-                type = if (event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) StepType.LONG_PRESS else StepType.TAP,
+                type = when (event.eventType) {
+                    AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> StepType.LONG_PRESS
+                    AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && event.scrollDeltaY < 0) StepType.SCROLL_UP else StepType.SCROLL_DOWN
+                    else -> StepType.TAP
+                },
                 x = bounds.centerX().toFloat(), y = bounds.centerY().toFloat(),
                 delayBefore = if (lastRecordedAt == 0L) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
                 targetPackage = targetPackage, viewId = viewId, nodeText = nodeText,
@@ -171,6 +176,15 @@ class MacroAccessibilityService : AccessibilityService() {
 
             StepType.SWIPE, StepType.PINCH,
             StepType.SCROLL_UP, StepType.SCROLL_DOWN -> {
+                if (step.targetPackage.isNotBlank()) {
+                    val result = performSemanticAction(step)
+                    if (result != "success") {
+                        AppLogger.e("Play", "Safe pause at step " + (step.stepIndex + 1) + ": " + result)
+                        isPlaying = false
+                    }
+                    delay(100)
+                    return
+                }
                 val path = Path().apply { moveTo(x, y); lineTo(x2, y2) }
                 val result = dispatchGestureAwait(
                     GestureDescription.Builder()
@@ -234,7 +248,7 @@ class MacroAccessibilityService : AccessibilityService() {
                     else -> false
                 }
                 val classMatches = step.className.isBlank() || node.className?.toString() == step.className
-                if (selectorMatches && classMatches && node.isClickable) matches.add(AccessibilityNodeInfo.obtain(node))
+                if (selectorMatches && classMatches && (node.isClickable || step.type == StepType.SCROLL_UP || step.type == StepType.SCROLL_DOWN)) matches.add(AccessibilityNodeInfo.obtain(node))
                 for (index in 0 until node.childCount) {
                     val child = node.getChild(index) ?: continue
                     collect(child)
@@ -245,7 +259,12 @@ class MacroAccessibilityService : AccessibilityService() {
             try {
                 if (matches.isEmpty()) return "control not found"
                 if (matches.size != 1) return "ambiguous control match (" + matches.size + ")"
-                val action = if (step.type == StepType.LONG_PRESS) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+                val action = when (step.type) {
+                    StepType.LONG_PRESS -> AccessibilityNodeInfo.ACTION_LONG_CLICK
+                    StepType.SCROLL_UP -> AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    StepType.SCROLL_DOWN -> AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    else -> AccessibilityNodeInfo.ACTION_CLICK
+                }
                 return if (matches[0].performAction(action)) "success" else "accessibility action rejected"
             } finally {
                 matches.forEach { it.recycle() }
