@@ -50,6 +50,10 @@ class MacroRepository(private val dao: MacroDao) {
     suspend fun getEnabledTriggers(): List<ScheduledTrigger>          = dao.getEnabledTriggers()
     fun getTriggersForMacro(macroId: Long): Flow<List<ScheduledTrigger>> =
         dao.getTriggersForMacro(macroId)
+    suspend fun getTriggersListForMacro(macroId: Long): List<ScheduledTrigger> =
+        dao.getTriggersListForMacro(macroId)
+    suspend fun deleteTriggersForMacro(macroId: Long) =
+        dao.deleteTriggersForMacro(macroId)
 
     // ── Export / Import ───────────────────────────────────────────────────────
 
