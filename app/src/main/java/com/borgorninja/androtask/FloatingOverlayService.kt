@@ -23,6 +23,13 @@ class FloatingOverlayService : Service() {
     private var overlayView:     View? = null
     private var coordPickerView: View? = null
     private var isRecording = false
+    private val statusHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val statusRefresh = object : Runnable {
+        override fun run() {
+            bubbleView?.invalidate()
+            statusHandler.postDelayed(this, 500L)
+        }
+    }
 
     // Touch tracking
     private var downRawX  = 0f; private var downRawY  = 0f
@@ -43,6 +50,7 @@ class FloatingOverlayService : Service() {
         }
         if (Settings.canDrawOverlays(this)) showBubble()
         else AppLogger.w("Overlay", "Draw-over-apps permission not granted — bubble not shown")
+        statusHandler.post(statusRefresh)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -58,6 +66,7 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        statusHandler.removeCallbacks(statusRefresh)
         MacroAccessibilityService.isRecording = false
         removeBubble(); removeOverlay(); hideCoordPicker()
         AppLogger.i("Overlay", "Service destroyed")
@@ -96,7 +105,7 @@ class FloatingOverlayService : Service() {
     // ── Bubble ────────────────────────────────────────────────────────────────
     private fun showBubble() {
         if (bubbleView != null) return
-        val px = (56 * resources.displayMetrics.density).toInt()
+        val px = (68 * resources.displayMetrics.density).toInt()
         val lp = baseLp(px, px).apply { gravity = Gravity.TOP or Gravity.START; x = 16; y = 320 }
         val v  = BubbleView(this)
         setupDrag(v, lp) { if (isRecording) stopRecordingAndHide() else startRecording() }
@@ -134,10 +143,10 @@ class FloatingOverlayService : Service() {
     private fun stopRecordingAndHide() {
         isRecording = false
         MacroAccessibilityService.isRecording = false
-        removeOverlay(); removeBubble(); hideCoordPicker()
+        removeOverlay(); hideCoordPicker()
+        bringBubbleToFront()
         AppLogger.i("Record", "Recording stopped — ${MacroAccessibilityService.recordedSteps.size} steps captured")
         refreshNotif()
-        stopSelf()
     }
 
     // ── Capture overlay ───────────────────────────────────────────────────────
@@ -370,10 +379,16 @@ class FloatingOverlayService : Service() {
             textSize=28f;typeface=Typeface.DEFAULT_BOLD }
         override fun onDraw(c: Canvas) {
             val cx=width/2f;val cy=height/2f;val r=minOf(cx,cy)-4f
-            fill.color=if(isRecording)Color.argb(230,210,45,45) else Color.argb(230,33,150,83)
+            val playing = MacroAccessibilityService.isPlaying
+            fill.color=when { playing -> Color.argb(235,25,105,190); isRecording -> Color.argb(230,210,45,45); else -> Color.argb(230,33,150,83) }
             c.drawCircle(cx,cy,r,fill);c.drawCircle(cx,cy,r,stroke)
             val cnt=MacroAccessibilityService.recordedSteps.size
-            c.drawText(if(isRecording&&cnt>0)"$cnt" else if(isRecording)"●" else "⏺",cx,cy+10f,txt)
+            val mainText = if (playing) "▶" else if(isRecording&&cnt>0) "$cnt" else if(isRecording) "●" else "⏺"
+            c.drawText(mainText,cx,cy+if(playing)2f else 10f,txt)
+            if (playing) {
+                val progress = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=15f }
+                c.drawText("${MacroAccessibilityService.currentStepNumber}/${MacroAccessibilityService.currentStepTotal}",cx,cy+25f,progress)
+            }
         }
     }
 
