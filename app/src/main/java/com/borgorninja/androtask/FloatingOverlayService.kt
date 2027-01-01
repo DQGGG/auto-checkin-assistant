@@ -89,7 +89,7 @@ class FloatingOverlayService : Service() {
             .setContentText(
                 when {
                     isRecording -> "已记录 ${MacroAccessibilityService.recordedSteps.size} 项，点击悬浮球停止录制"
-                    MacroAccessibilityService.isPlaying -> "正在执行第 ${MacroAccessibilityService.currentStepNumber}/${MacroAccessibilityService.currentStepTotal} 步"
+                    MacroAccessibilityService.isPlaying -> "第 ${MacroAccessibilityService.currentStepNumber}/${MacroAccessibilityService.currentStepTotal} 步：${MacroAccessibilityService.currentStepDescription}"
                     else -> "悬浮控制球已启用，点击开始录制"
                 }
             )
