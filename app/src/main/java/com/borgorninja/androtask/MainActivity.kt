@@ -41,6 +41,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        handleScheduledMacroIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleScheduledMacroIntent(intent)
+    }
+
+    private fun handleScheduledMacroIntent(source: Intent?) {
+        val macroId = source?.getLongExtra(EXTRA_RUN_MACRO_ID, -1L) ?: -1L
+        if (macroId < 0L) return
+        source.removeExtra(EXTRA_RUN_MACRO_ID)
+        window.decorView.postDelayed({
+            AppLogger.i("Schedule", "Starting scheduled macro from notification: " + macroId)
+            viewModel.playMacro(macroId)
+        }, 450L)
     }
 
     private fun createNotificationChannel() {
@@ -50,5 +67,8 @@ class MainActivity : ComponentActivity() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     }
 
-    companion object { const val CHANNEL_ID = "androtask_overlay" }
+    companion object {
+        const val CHANNEL_ID = "androtask_overlay"
+        const val EXTRA_RUN_MACRO_ID = "run_macro_id"
+    }
 }
