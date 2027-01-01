@@ -41,6 +41,7 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         AppLogger.i("Overlay", "Service created")
         val notif = buildNotif()
         if (Build.VERSION.SDK_INT >= 34) {
