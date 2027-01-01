@@ -122,10 +122,10 @@ class FloatingOverlayService : Service() {
         isRecording = true
         MacroAccessibilityService.isRecording = true
         MacroAccessibilityService.recordedSteps.clear()
-        AppLogger.i("Record", "Recording started")
+        AppLogger.i("Record", "Recording started — passive accessibility capture")
         bubbleView?.invalidate()
         refreshNotif()
-        showOverlay()
+        // Do not install a full-screen touch overlay: it would intercept the target app's input.
         bringBubbleToFront()
     }
 
