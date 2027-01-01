@@ -204,6 +204,7 @@ class MacroAccessibilityService : AccessibilityService() {
         }
         scope.launch {
             acquireWakeLock()
+            var playbackCompleted = false
             AppLogger.i("Play", "Playback started — ${steps.size} steps, loops=$loopCount, speed=${speedMultiplier}x")
             try {
                 val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -245,12 +246,13 @@ class MacroAccessibilityService : AccessibilityService() {
                     }
                     if (iter < loops - 1 && loopDelay > 0) delay(loopDelay)
                 }
+                playbackCompleted = true
                 AppLogger.i("Play", "Playback finished normally")
             } catch (e: Exception) {
                 AppLogger.e("Play", "Playback exception: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 isPlaying = false
-                currentStepDescription = if (currentStepNumber >= currentStepTotal && currentStepTotal > 0) "任务执行结束" else "任务已停止"
+                currentStepDescription = if (playbackCompleted) "任务执行结束" else "任务已停止或中断"
                 currentStepNumber = 0
                 currentStepTotal = 0
                 releaseWakeLock()
