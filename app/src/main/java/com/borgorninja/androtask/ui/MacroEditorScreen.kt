@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.borgorninja.androtask.AppLogger
 import com.borgorninja.androtask.FloatingOverlayService
 import com.borgorninja.androtask.MacroAccessibilityService
 import com.borgorninja.androtask.data.MacroStep
@@ -150,6 +151,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                     }
                     if (isRecording) {
                         // Stop recording — service stops itself and bubble disappears
+                        AppLogger.i("Record", "用户请求停止录制；界面当前显示步骤数=${steps.size}")
                         context.startService(
                             Intent(context, FloatingOverlayService::class.java)
                                 .putExtra(FloatingOverlayService.CMD, FloatingOverlayService.CMD_STOP)
@@ -166,6 +168,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                             Toast.makeText(context, "目标应用未安装或无法启动，请重新选择。", Toast.LENGTH_LONG).show()
                             return@Button
                         }
+                        AppLogger.i("Record", "准备开始录制，目标应用=$targetPackage")
                         MacroAccessibilityService.recordedSteps.clear()
                         steps.clear()
                         context.startService(
@@ -173,7 +176,8 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                                 .putExtra(FloatingOverlayService.CMD, FloatingOverlayService.CMD_START)
                         )
                         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(launchIntent)
+                        runCatching { context.startActivity(launchIntent); AppLogger.i("Record", "已请求启动目标应用：$targetPackage") }
+                            .onFailure { AppLogger.e("Record", "启动目标应用失败：${it.javaClass.simpleName}: ${it.message}") }
                         Toast.makeText(context,
                             "已打开目标应用。现在只记录该应用的无障碍点击事件，完成后点悬浮球停止。",
                             Toast.LENGTH_LONG).show()
