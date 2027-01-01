@@ -34,7 +34,6 @@ class MacroAccessibilityService : AccessibilityService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastRecordedAt: Long = 0L
     @Volatile private var lastMatchedConditionText: String? = null
-    @Volatile private var zeroRunSignInAttempted: Boolean = false
 
     override fun onServiceConnected() {
         instance = this
@@ -196,7 +195,6 @@ class MacroAccessibilityService : AccessibilityService() {
         }
         isPlaying = true
         lastMatchedConditionText = null
-        zeroRunSignInAttempted = false
         currentStepNumber = 0
         currentStepTotal = steps.size
         scope.launch {
@@ -276,16 +274,8 @@ class MacroAccessibilityService : AccessibilityService() {
                     } else {
                         lastMatchedConditionText = found
                         if (step.targetPackage == "com.dahua.leapmotor" &&
-                            step.nodeText.contains("签到成功") && found == "赚能量") {
-                            val resultText = if (zeroRunSignInAttempted) {
-                                "签到操作后已进入「赚能量」页面，签到结果已确认"
-                            } else {
-                                "检测到「赚能量」页面，判断为今日此前已签到，已跳过重复操作"
-                            }
-                            AppLogger.i("CheckIn", "零跑签到结果：${resultText}")
-                        } else if (step.targetPackage == "com.dahua.leapmotor" &&
                             (found == "签到成功" || found == "已签到")) {
-                            AppLogger.i("CheckIn", "零跑签到结果：页面显示「${found}」")
+                            AppLogger.i("CheckIn", "零跑签到结果：检测到明确状态「${found}」")
                         } else {
                             AppLogger.i("CheckIn", "页面条件已满足：${found}")
                         }
@@ -298,8 +288,8 @@ class MacroAccessibilityService : AccessibilityService() {
 
             StepType.TAP, StepType.LONG_PRESS -> {
                 if (step.type == StepType.TAP && step.nodeText == "立即签到" &&
-                    lastMatchedConditionText == "赚能量") {
-                    AppLogger.i("CheckIn", "检测到「赚能量」状态，今天可能已签到；跳过重复签到点击")
+                    lastMatchedConditionText in setOf("已签到", "签到成功")) {
+                    AppLogger.i("CheckIn", "已检测到明确的已签到状态，跳过重复签到点击")
                     return
                 }
                 if (step.targetPackage.isNotBlank()) {
@@ -310,8 +300,7 @@ class MacroAccessibilityService : AccessibilityService() {
                     } else if (step.type == StepType.TAP &&
                         step.targetPackage == "com.dahua.leapmotor" &&
                         step.nodeText == "立即签到") {
-                        zeroRunSignInAttempted = true
-                        AppLogger.i("CheckIn", "已点击「立即签到」，正在等待页面确认结果")
+                        AppLogger.i("CheckIn", "已点击「立即签到」，正在等待明确的签到结果提示")
                     }
                     delay(100)
                     return
@@ -355,12 +344,8 @@ class MacroAccessibilityService : AccessibilityService() {
             }
 
             StepType.BACK -> {
-                if (lastMatchedConditionText == "赚能量") {
-                    AppLogger.i("CheckIn", "已处于「赚能量」状态，无需退出签到页面")
-                } else {
-                    val ok = performGlobalAction(GLOBAL_ACTION_BACK)
-                    AppLogger.d("Dispatch","BACK ok=$ok"); delay(200)
-                }
+                val ok = performGlobalAction(GLOBAL_ACTION_BACK)
+                AppLogger.d("Dispatch","BACK ok=$ok"); delay(200)
             }
             StepType.HOME -> {
                 val ok = performGlobalAction(GLOBAL_ACTION_HOME)
