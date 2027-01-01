@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
+        android:name=".AutoCheckinApplication"
         android:allowBackup="true"
         android:label="自动签到助手"
         android:supportsRtl="true"
