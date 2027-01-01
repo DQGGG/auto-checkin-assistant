@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.borgorninja.androtask.MacroAccessibilityService
+import com.borgorninja.androtask.AppLogger
 import com.borgorninja.androtask.data.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
