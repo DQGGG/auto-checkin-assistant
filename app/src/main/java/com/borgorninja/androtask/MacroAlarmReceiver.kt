@@ -5,6 +5,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
 import com.borgorninja.androtask.data.AppDatabase
 import com.borgorninja.androtask.data.ScheduledTrigger
 import kotlinx.coroutines.CoroutineScope
@@ -26,11 +29,42 @@ class MacroAlarmReceiver : BroadcastReceiver() {
     }
 
     private fun executeMacro(context: Context, macroId: Long) {
-        val svc = MacroAccessibilityService.instance ?: return
+        val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            val mws = AppDatabase.getDatabase(context).macroDao().getMacroWithSteps(macroId) ?: return@launch
-            withContext(Dispatchers.Main) {
-                svc.playSteps(mws.steps, mws.macro.loopCount, mws.macro.loopDelay)
+            try {
+                val mws = AppDatabase.getDatabase(context).macroDao().getMacroWithSteps(macroId)
+                    ?: return@launch
+                // Android restricts background activity launches. Notify the user and start
+                // only after they tap the notification, when the app is foregrounded.
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    manager.createNotificationChannel(
+                        NotificationChannel(SCHEDULE_CHANNEL, "定时签到任务", NotificationManager.IMPORTANCE_HIGH)
+                    )
+                }
+                val openIntent = Intent(context, MainActivity::class.java).apply {
+                    putExtra(MainActivity.EXTRA_RUN_MACRO_ID, macroId)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                val content = PendingIntent.getActivity(
+                    context, macroId.toInt(), openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val notification = NotificationCompat.Builder(context, SCHEDULE_CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("签到任务已到时间")
+                    .setContentText("点击开始执行：${mws.macro.name}")
+                    .setContentIntent(content)
+                    .setAutoCancel(true)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .addAction(android.R.drawable.ic_media_play, "立即执行", content)
+                    .build()
+                manager.notify(macroId.toInt(), notification)
+                AppLogger.i("Schedule", "Scheduled task is ready; waiting for user tap: " + mws.macro.name)
+            } catch (e: Exception) {
+                AppLogger.e("Schedule", "Unable to notify scheduled task: " + e.message)
+            } finally {
+                pending.finish()
             }
         }
     }
@@ -45,6 +79,7 @@ class MacroAlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_TRIGGER   = "com.borgorninja.androtask.MACRO_TRIGGER"
+        const val SCHEDULE_CHANNEL = "scheduled_checkins"
         const val EXTRA_MACRO_ID   = "macroId"
         const val EXTRA_TRIGGER_ID = "triggerId"
 
