@@ -148,9 +148,13 @@ class MacroAccessibilityService : AccessibilityService() {
             AppLogger.w("Play", "playSteps called with empty list — nothing to do")
             return
         }
+        if (isPlaying) {
+            AppLogger.w("Play", "Playback request ignored: another macro is already running")
+            return
+        }
+        isPlaying = true
         scope.launch {
             acquireWakeLock()
-            isPlaying = true
             AppLogger.i("Play", "Playback started — ${steps.size} steps, loops=$loopCount, speed=${speedMultiplier}x")
             try {
                 val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -179,6 +183,10 @@ class MacroAccessibilityService : AccessibilityService() {
                         val delayMs = step.delayBefore.coerceAtLeast(0L)
                         if (delayMs > 0) { AppLogger.d("Play", "Delay ${delayMs}ms"); delay(delayMs) }
                         dispatchStep(step, scaleX, scaleY, speedMultiplier)
+                        if (!isPlaying) {
+                            AppLogger.w("Play", "Playback aborted after step ${step.stepIndex + 1}; an action failed or playback was stopped")
+                            return@launch
+                        }
                     }
                     if (iter < loops - 1 && loopDelay > 0) delay(loopDelay)
                 }
@@ -224,6 +232,10 @@ class MacroAccessibilityService : AccessibilityService() {
                         .addStroke(GestureDescription.StrokeDescription(path, 0, realDur)).build()
                 )
                 AppLogger.d("Dispatch", "→ ${step.type} result=$result")
+                if (result != "completed") {
+                    AppLogger.e("Play", "Gesture failed at step ${step.stepIndex + 1}: $result")
+                    isPlaying = false
+                }
                 delay(80)
             }
 
@@ -244,6 +256,10 @@ class MacroAccessibilityService : AccessibilityService() {
                         .addStroke(GestureDescription.StrokeDescription(path, 0, dur)).build()
                 )
                 AppLogger.d("Dispatch", "→ SWIPE result=$result")
+                if (result != "completed") {
+                    AppLogger.e("Play", "Gesture failed at step ${step.stepIndex + 1}: $result")
+                    isPlaying = false
+                }
                 delay(50)
             }
 
