@@ -38,17 +38,27 @@ class MacroAlarmReceiver : BroadcastReceiver() {
                     AppLogger.i("Schedule", "Skipped disabled macro: " + mws.macro.name)
                     return@launch
                 }
-                // Android restricts background activity launches. Notify the user and start
-                // only after they tap the notification, when the app is foregrounded.
+                val openIntent = Intent(context, MainActivity::class.java).apply {
+                    putExtra(MainActivity.EXTRA_RUN_MACRO_ID, macroId)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                // Android permits background activity launches for apps explicitly granted
+                // draw-over-other-apps access. Use that user-approved capability to start
+                // the scheduled flow; otherwise fall back to an actionable notification.
+                if (android.provider.Settings.canDrawOverlays(context)) {
+                    try {
+                        context.startActivity(openIntent)
+                        AppLogger.i("Schedule", "Launching scheduled macro: " + mws.macro.name)
+                        return@launch
+                    } catch (e: Exception) {
+                        AppLogger.w("Schedule", "Background launch unavailable; falling back to notification: " + e.message)
+                    }
+                }
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     manager.createNotificationChannel(
                         NotificationChannel(SCHEDULE_CHANNEL, "定时签到任务", NotificationManager.IMPORTANCE_HIGH)
                     )
-                }
-                val openIntent = Intent(context, MainActivity::class.java).apply {
-                    putExtra(MainActivity.EXTRA_RUN_MACRO_ID, macroId)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 val content = PendingIntent.getActivity(
                     context, macroId.toInt(), openIntent,
@@ -57,14 +67,14 @@ class MacroAlarmReceiver : BroadcastReceiver() {
                 val notification = NotificationCompat.Builder(context, SCHEDULE_CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle("签到任务已到时间")
-                    .setContentText("点击开始执行：${mws.macro.name}")
+                    .setContentText("点击开始执行：" + mws.macro.name)
                     .setContentIntent(content)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .addAction(android.R.drawable.ic_media_play, "立即执行", content)
                     .build()
                 manager.notify(macroId.toInt(), notification)
-                AppLogger.i("Schedule", "Scheduled task is ready; waiting for user tap: " + mws.macro.name)
+                AppLogger.i("Schedule", "Scheduled task notification posted: " + mws.macro.name)
             } catch (e: Exception) {
                 AppLogger.e("Schedule", "Unable to notify scheduled task: " + e.message)
             } finally {
