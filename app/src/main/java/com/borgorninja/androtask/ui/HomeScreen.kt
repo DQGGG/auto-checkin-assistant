@@ -29,7 +29,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
     val macrosWS by vm.macrosWithSteps.collectAsState()
 
     val accessOk  = isAccessibilityEnabled(context)
-    val overlayOk = android.provider.设置.canDrawOverlays(context)
+    val overlayOk = android.provider.Settings.canDrawOverlays(context)
 
     Scaffold(
         containerColor = BgDark,
@@ -43,7 +43,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark),
                 actions = {
                     IconButton(onClick = { navController.navigate("settings") }) {
-                        Icon(Icons.Default.设置, "设置", tint = OnBgVariant)
+                        Icon(Icons.Default.Settings, "设置", tint = OnBgVariant)
                     }
                 }
             )
@@ -198,14 +198,14 @@ fun MacroCard(
 
             // 执行
             IconButton(onClick = on执行) {
-                Icon(Icons.Default.执行Circle, "执行",
+                Icon(Icons.Default.PlayCircle, "执行",
                     tint     = if (macro.isEnabled) Green400 else OnBgVariant,
                     modifier = Modifier.size(36.dp))
             }
 
             // 删除
             IconButton(onClick = { confirm删除 = true }) {
-                Icon(Icons.Default.删除Outline, "删除",
+                Icon(Icons.Default.DeleteOutline, "删除",
                     tint = Color(0xFF666666), modifier = Modifier.size(20.dp))
             }
         }
