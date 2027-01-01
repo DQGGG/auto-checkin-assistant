@@ -50,8 +50,20 @@ class MacroAccessibilityService : AccessibilityService() {
         val targetPackage = getSharedPreferences("automation_prefs", Context.MODE_PRIVATE)
             .getString("selected_target_package", null).orEmpty()
         if (targetPackage.isBlank() || event.packageName?.toString() != targetPackage) return
-        val node = event.source ?: return
+        val sourceNode = event.source ?: return
+        var actionNode: AccessibilityNodeInfo? = null
         try {
+            var candidate: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(sourceNode)
+            val isScrollEvent = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+            repeat(8) {
+                val current = candidate ?: return@repeat
+                if (if (isScrollEvent) current.isScrollable else current.isClickable) return@repeat
+                val parent = current.parent
+                current.recycle()
+                candidate = parent
+            }
+            actionNode = candidate
+            val node = actionNode ?: return
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
             val nodeText = node.text?.toString().orEmpty()
@@ -77,7 +89,8 @@ class MacroAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             AppLogger.w("Record", "Accessibility capture failed: " + e.message)
         } finally {
-            node.recycle()
+            actionNode?.recycle()
+            sourceNode.recycle()
         }
     }
 
@@ -248,7 +261,11 @@ class MacroAccessibilityService : AccessibilityService() {
                     else -> false
                 }
                 val classMatches = step.className.isBlank() || node.className?.toString() == step.className
-                if (selectorMatches && classMatches && (node.isClickable || step.type == StepType.SCROLL_UP || step.type == StepType.SCROLL_DOWN)) matches.add(AccessibilityNodeInfo.obtain(node))
+                val actionable = when (step.type) {
+                    StepType.SCROLL_UP, StepType.SCROLL_DOWN -> node.isScrollable
+                    else -> node.isClickable
+                }
+                if (selectorMatches && classMatches && actionable) matches.add(AccessibilityNodeInfo.obtain(node))
                 for (index in 0 until node.childCount) {
                     val child = node.getChild(index) ?: continue
                     collect(child)
