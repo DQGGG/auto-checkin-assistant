@@ -33,8 +33,9 @@ object CheckinScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
     }
 
-    fun runOnce(context: Context) {
+    fun runOnce(context: Context, initialDelaySeconds: Long = 0) {
         val request = OneTimeWorkRequestBuilder<CheckinWorker>()
+            .setInitialDelay(initialDelaySeconds.coerceAtLeast(0), TimeUnit.SECONDS)
             // Manual checks also include local-only app recognition; do not block them on network availability.
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
