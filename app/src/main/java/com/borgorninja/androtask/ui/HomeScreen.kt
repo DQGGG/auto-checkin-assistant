@@ -102,13 +102,21 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = CardDark),
                         onClick = {
-                            vm.createZeroRunTemplate {
-                                Toast.makeText(context, "零跑自动签到任务已创建", Toast.LENGTH_SHORT).show()
+                            vm.createZeroRunTemplate { id ->
+                                if (!accessOk) {
+                                    Toast.makeText(context, "任务已创建，请先开启无障碍服务", Toast.LENGTH_LONG).show()
+                                    navController.navigate("onboarding")
+                                } else if (MacroAccessibilityService.instance == null) {
+                                    Toast.makeText(context, "任务已创建，但无障碍服务尚未连接", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, "正在执行零跑自动签到", Toast.LENGTH_SHORT).show()
+                                    vm.playMacro(id)
+                                }
                             }
                         }
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("一键创建零跑自动签到任务",
+                            Text("一键执行零跑自动签到",
                                 color = Green400, fontWeight = FontWeight.SemiBold)
                             Text("自动进入「我的」→「立即签到」，等待签到结果并核验返回状态。",
                                 color = OnBgVariant, style = MaterialTheme.typography.bodySmall)
