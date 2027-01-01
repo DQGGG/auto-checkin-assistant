@@ -39,7 +39,7 @@ fun OnboardingScreen(navController: NavController) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            accessOk  = isAccessibility去开启d(context)
+            accessOk  = isAccessibilityEnabled(context)
             overlayOk = Settings.canDrawOverlays(context)
             notifOk   = if (Build.VERSION.SDK_INT >= 33)
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
