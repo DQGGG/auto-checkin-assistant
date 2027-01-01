@@ -263,7 +263,20 @@ class MacroAccessibilityService : AccessibilityService() {
             "  dur=${dur}ms  scale=(${sx},${sy})")
 
         when (step.type) {
-            StepType.WAIT -> { AppLogger.d("Dispatch","Wait ${dur}ms"); delay(dur) }
+            StepType.WAIT -> {
+                if (step.targetPackage.isNotBlank() && step.nodeText.isNotBlank()) {
+                    val found = waitForSemanticText(step.targetPackage, step.nodeText, step.duration.coerceIn(1000L, 60000L))
+                    if (found == null) {
+                        AppLogger.e("Play", "Safe pause at step ${step.stepIndex + 1}: timed out waiting for text [${step.nodeText}]")
+                        isPlaying = false
+                    } else {
+                        AppLogger.i("CheckIn", "页面条件已满足：${found}")
+                    }
+                } else {
+                    AppLogger.d("Dispatch","Wait ${dur}ms")
+                    delay(dur)
+                }
+            }
 
             StepType.TAP, StepType.LONG_PRESS -> {
                 if (step.targetPackage.isNotBlank()) {
@@ -380,6 +393,41 @@ class MacroAccessibilityService : AccessibilityService() {
         }
     }
 
+    private suspend fun waitForSemanticText(targetPackage: String, alternatives: String, timeoutMs: Long): String? {
+        val candidates = alternatives.split("|").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        if (candidates.isEmpty()) return null
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (isPlaying && System.currentTimeMillis() < deadline) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                try {
+                    if (root.packageName?.toString() != targetPackage) {
+                        delay(250)
+                        continue
+                    }
+                    fun findText(node: AccessibilityNodeInfo): String? {
+                        val text = node.text?.toString().orEmpty()
+                        if (text in candidates) return text
+                        val description = node.contentDescription?.toString().orEmpty()
+                        if (description in candidates) return description
+                        for (index in 0 until node.childCount) {
+                            val child = node.getChild(index) ?: continue
+                            val found = try { findText(child) } finally { child.recycle() }
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    val found = findText(root)
+                    if (found != null) return found
+                } finally {
+                    root.recycle()
+                }
+            }
+            delay(250)
+        }
+        return null
+    }
+
     private fun performSemanticAction(step: MacroStep): String {
         val root = rootInActiveWindow ?: return "no active accessibility window"
         try {
@@ -391,9 +439,10 @@ class MacroAccessibilityService : AccessibilityService() {
                 if (scrollAction) node.isScrollable else node.isClickable
             fun selectorMatches(node: AccessibilityNodeInfo): Boolean {
                 val idMatch = step.viewId.isNotBlank() && node.viewIdResourceName == step.viewId
-                val textMatch = step.nodeText.isNotBlank() && node.text?.toString() == step.nodeText
-                val descriptionMatch = step.contentDescription.isNotBlank() &&
-                    node.contentDescription?.toString() == step.contentDescription
+                val textCandidates = step.nodeText.split("|").map { it.trim() }.filter { it.isNotBlank() }
+                val descriptionCandidates = step.contentDescription.split("|").map { it.trim() }.filter { it.isNotBlank() }
+                val textMatch = textCandidates.any { node.text?.toString() == it }
+                val descriptionMatch = descriptionCandidates.any { node.contentDescription?.toString() == it }
                 return idMatch || textMatch || descriptionMatch
             }
             fun addActionableAncestor(selector: AccessibilityNodeInfo) {
