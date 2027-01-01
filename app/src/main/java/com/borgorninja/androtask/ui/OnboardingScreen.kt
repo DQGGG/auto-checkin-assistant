@@ -39,7 +39,7 @@ fun OnboardingScreen(navController: NavController) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            accessOk  = isAccessibilityEnabled(context)
+            accessOk  = isAccessibility去开启d(context)
             overlayOk = Settings.canDrawOverlays(context)
             notifOk   = if (Build.VERSION.SDK_INT >= 33)
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
@@ -53,7 +53,7 @@ fun OnboardingScreen(navController: NavController) {
         containerColor = BgDark,
         topBar = {
             TopAppBar(
-                title = { Text("Setup", fontWeight = FontWeight.SemiBold) },
+                title = { Text("权限设置", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = SurfaceDark,
                     titleContentColor = OnBg
@@ -74,23 +74,23 @@ fun OnboardingScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("AndroTask needs these permissions to record and replay macros.",
+            Text("自动签到助手需要以下权限，才能录制并执行自动化操作。",
                 style = MaterialTheme.typography.bodyLarge, color = OnBg)
 
             PermissionRow(
                 icon     = Icons.Default.Accessibility,
-                title    = "Accessibility Service",
-                desc     = "Required to dispatch gestures and detect taps during passive recording.",
+                title    = "无障碍服务",
+                desc     = "用于识别目标应用中的控件操作，并执行自动化点击。",
                 granted  = accessOk,
-                onEnable = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                on去开启 = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             )
 
             PermissionRow(
                 icon     = Icons.Default.Layers,
-                title    = "Draw Over Other Apps",
-                desc     = "Required to show the floating bubble and recording overlay.",
+                title    = "显示在其他应用上层",
+                desc     = "用于显示悬浮控制球和运行状态。",
                 granted  = overlayOk,
-                onEnable = {
+                on去开启 = {
                     context.startActivity(Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:${context.packageName}")
@@ -101,10 +101,10 @@ fun OnboardingScreen(navController: NavController) {
             if (Build.VERSION.SDK_INT >= 33) {
                 PermissionRow(
                     icon     = Icons.Default.Notifications,
-                    title    = "Post Notifications",
-                    desc     = "Shows a persistent notification while the overlay service is running.",
+                    title    = "通知权限",
+                    desc     = "用于显示任务提醒和运行状态通知。",
                     granted  = notifOk,
-                    onEnable = {
+                    on去开启 = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                         })
@@ -122,9 +122,9 @@ fun OnboardingScreen(navController: NavController) {
                             tint = Green400, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("All set!", style = MaterialTheme.typography.titleMedium,
+                            Text("设置完成", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("You can now record and replay macros.",
+                            Text("现在可以录制并执行自动化任务了。",
                                 style = MaterialTheme.typography.bodySmall, color = Color.White)
                         }
                     }
@@ -133,22 +133,21 @@ fun OnboardingScreen(navController: NavController) {
                     onClick = { navController.popBackStack() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Green700)
-                ) { Text("Get Started", fontWeight = FontWeight.SemiBold) }
+                ) { Text("开始使用", fontWeight = FontWeight.SemiBold) }
             }
 
             HorizontalDivider(color = Color(0xFF2A2A2A))
-            Text("Quick start guide", style = MaterialTheme.typography.titleSmall,
+            Text("快速使用说明", style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold, color = OnBg)
             Text("""
-1. Enable all permissions above.
-2. Tap + on the home screen to create a macro.
-3. Choose recording mode:
-   • Passive – use the app normally; taps are detected automatically.
-   • Overlay – a transparent screen captures every touch precisely.
-4. Tap "Record Gestures", perform your actions, then tap "Stop".
-5. Save the macro. Tap ▶ to run it any time.
-6. Use the floating bubble (visible from any app) to toggle recording.
-7. Schedule macros via the ⋮ menu → Schedule.
+1. 先开启上方的无障碍服务、悬浮窗和通知权限。
+2. 返回首页，点击 + 创建自动化任务。
+3. 在设置中搜索并选择需要操作的目标 App。
+4. 开始录制后，助手会打开目标 App，记录可识别的控件点击、长按和滚动事件。
+5. 完成操作后，点击悬浮球停止录制，再保存任务。
+6. 点击任务卡片的执行按钮即可运行；执行前会重新打开目标 App。
+7. 可为任务设置定时提醒。到达时间后，点击通知开始执行。
+注意：部分 App 使用自绘界面或限制无障碍节点，无法可靠识别的操作会安全暂停，不会盲目点击。
             """.trimIndent(),
                 style = MaterialTheme.typography.bodySmall, color = OnBgVariant)
         }
@@ -158,7 +157,7 @@ fun OnboardingScreen(navController: NavController) {
 @Composable
 private fun PermissionRow(
     icon: ImageVector, title: String, desc: String,
-    granted: Boolean, onEnable: () -> Unit
+    granted: Boolean, on去开启: () -> Unit
 ) {
     Card(
         shape  = RoundedCornerShape(14.dp),
@@ -176,16 +175,16 @@ private fun PermissionRow(
             }
             Spacer(Modifier.width(8.dp))
             if (granted) {
-                Icon(Icons.Default.CheckCircle, "Granted",
+                Icon(Icons.Default.CheckCircle, "已授权",
                     tint = Green400, modifier = Modifier.size(28.dp))
             } else {
-                TextButton(onClick = onEnable) { Text("Enable", color = Green400) }
+                TextButton(onClick = on去开启) { Text("去开启", color = Green400) }
             }
         }
     }
 }
 
-fun isAccessibilityEnabled(context: Context): Boolean {
+fun isAccessibility去开启d(context: Context): Boolean {
     if (MacroAccessibilityService.instance != null) return true
     val enabled = Settings.Secure.getString(
         context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
