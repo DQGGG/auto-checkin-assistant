@@ -33,6 +33,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
 
     val accessOk  = isAccessibilityEnabled(context)
     val overlayOk = android.provider.Settings.canDrawOverlays(context)
+    val zeroRunInstalled = remember { context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor") != null }
 
     Scaffold(
         containerColor = BgDark,
@@ -94,9 +95,31 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                 }
             }
 
+            if (zeroRunInstalled && macrosWS.none { it.macro.name == "零跑自动签到" }) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = CardDark),
+                        onClick = {
+                            vm.createZeroRunTemplate {
+                                Toast.makeText(context, "零跑自动签到任务已创建", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("一键创建零跑自动签到任务",
+                                color = Green400, fontWeight = FontWeight.SemiBold)
+                            Text("自动进入「我的」→「立即签到」，等待签到结果并核验返回状态。",
+                                color = OnBgVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
             if (macrosWS.isEmpty()) {
                 item {
-                    Box(Modifier.fillParentMaxSize().padding(top=80.dp),
+                    Box(Modifier.fillMaxWidth().padding(top=20.dp),
                         contentAlignment = Alignment.TopCenter) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
