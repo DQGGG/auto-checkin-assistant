@@ -96,14 +96,18 @@ class MacroAccessibilityService : AccessibilityService() {
             }
             var candidate: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(sourceNode)
             val isScrollEvent = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
-            repeat(8) {
-                val current = candidate ?: return@repeat
-                if (if (isScrollEvent) current.isScrollable else current.isClickable) return@repeat
+            var ancestorDepth = 0
+            while (candidate != null && ancestorDepth < 8) {
+                val current = candidate!!
+                val actionable = if (isScrollEvent) current.isScrollable else current.isClickable
+                if (actionable) break
                 val parent = current.parent
                 current.recycle()
                 candidate = parent
+                ancestorDepth++
             }
             actionNode = candidate
+            AppLogger.d("Capture", "已搜索可操作控件，祖先层级=$ancestorDepth")
             val node = actionNode ?: return
             val validActionNode = if (isScrollEvent) node.isScrollable else node.isClickable
             if (!validActionNode) {
