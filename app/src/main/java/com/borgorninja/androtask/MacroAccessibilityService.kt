@@ -265,16 +265,42 @@ class MacroAccessibilityService : AccessibilityService() {
             }
 
             StepType.TYPE_TEXT -> {
-                val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                if (node != null) {
-                    val args = Bundle().apply {
-                        putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
+                val root = rootInActiveWindow
+                if (root == null) {
+                    AppLogger.e("Play", "Safe pause: no active window for text input")
+                    isPlaying = false
+                    return
+                }
+                try {
+                    if (step.targetPackage.isNotBlank() &&
+                        root.packageName?.toString() != step.targetPackage) {
+                        AppLogger.e("Play", "Safe pause: refusing to type outside target app")
+                        isPlaying = false
+                        return
                     }
-                    val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    node.recycle()
-                    AppLogger.d("Dispatch","TYPE_TEXT ok=$ok text=\"${step.text.take(30)}\"")
-                } else {
-                    AppLogger.w("Dispatch","TYPE_TEXT — no focused input node found")
+                    val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    if (node != null) {
+                        try {
+                            if (node.isPassword) {
+                                AppLogger.e("Play", "Safe pause: refusing to replay text into a password field")
+                                isPlaying = false
+                                return
+                            }
+                            val args = Bundle().apply {
+                                putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
+                            }
+                            val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                            AppLogger.d("Dispatch", "TYPE_TEXT ok=$ok text=\"${step.text.take(30)}\"")
+                            if (!ok) isPlaying = false
+                        } finally {
+                            node.recycle()
+                        }
+                    } else {
+                        AppLogger.e("Play", "Safe pause: no focused input node found")
+                        isPlaying = false
+                    }
+                } finally {
+                    root.recycle()
                 }
                 delay(150)
             }
