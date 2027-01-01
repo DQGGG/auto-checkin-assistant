@@ -115,9 +115,9 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         item { FeatureCard("网站签到", "已接入网站入口连通性预检；需要具体平台规则才能实现签到。", Icons.Default.Language) }
-        item { FeatureCard("零跑 App 自动识别", "支持用户主动录制零跑 App 中可识别的普通控件点击，并按唯一语义匹配回放；遇到歧义或受保护操作会暂停，签到结果仍需人工确认。", Icons.Default.CheckCircle) }
+        item { FeatureCard("零跑 App 自动识别", "支持用户主动录制零跑 App 的普通控件点击，并按唯一语义匹配回放；遇到歧义或受保护操作会暂停，签到结果仍需人工确认。", Icons.Default.CheckCircle) }
         item { FeatureCard("后台任务", "WorkManager 联网后按约 6 小时触发适配器调度。", Icons.Default.CalendarMonth) }
-        item { Text("注意：网站平台仅做入口连通性预检；零跑 App 当前仅提供前台识别框架，不会自动点击或提交签到。任何“待签到”或“已识别”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("注意：网站平台目前仅做入口连通性预检；零跑 App 仅在用户主动录制/回放时执行已录制的普通控件点击，不会后台启动或自动判断签到成功。任何“待签到”或“已识别”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -208,7 +208,7 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
                 }
                 if (type == "网站") OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
                 if (type == "零跑App") Text("目标应用包名：com.dahua.leapmotor。添加后可在设置中开启无障碍服务；录制/回放仅由用户主动触发；不会自动登录、处理验证码或执行车辆控制、支付等操作。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("网站平台仅检查入口页面；零跑 App 当前只做前台识别，不登录、不点击、不提交签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("网站平台仅检查入口页面；零跑 App 的录制/回放由用户主动启动，只执行已录制的普通控件点击，不登录、不处理验证码、不执行车辆控制或支付。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { Button(onClick = { onSave(name, type, url) }, enabled = name.isNotBlank()) { Text("保存") } },
