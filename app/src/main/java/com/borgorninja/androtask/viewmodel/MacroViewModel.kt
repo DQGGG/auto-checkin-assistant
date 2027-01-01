@@ -102,6 +102,43 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Creates the known Zero Run check-in flow using accessibility text conditions.
+     * The flow pauses safely if the expected page or confirmation text is not found.
+     */
+    fun createZeroRunTemplate(onDone: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val existing = macrosWithSteps.value.firstOrNull { it.macro.name == "零跑自动签到" }
+            if (existing != null) {
+                onDone(existing.macro.id)
+                return@launch
+            }
+            val target = "com.dahua.leapmotor"
+            val steps = listOf(
+                MacroStep(macroId = 0, stepIndex = 0, type = StepType.WAIT,
+                    duration = 20000L, targetPackage = target, nodeText = "我的"),
+                MacroStep(macroId = 0, stepIndex = 1, type = StepType.TAP,
+                    targetPackage = target, nodeText = "我的"),
+                MacroStep(macroId = 0, stepIndex = 2, type = StepType.WAIT,
+                    duration = 20000L, targetPackage = target, nodeText = "立即签到"),
+                MacroStep(macroId = 0, stepIndex = 3, type = StepType.TAP,
+                    targetPackage = target, nodeText = "立即签到"),
+                MacroStep(macroId = 0, stepIndex = 4, type = StepType.WAIT,
+                    duration = 30000L, targetPackage = target,
+                    nodeText = "签到成功|已签到|赚能量"),
+                MacroStep(macroId = 0, stepIndex = 5, type = StepType.BACK),
+                MacroStep(macroId = 0, stepIndex = 6, type = StepType.WAIT,
+                    duration = 15000L, targetPackage = target, nodeText = "赚能量")
+            )
+            val id = repo.saveMacro(
+                Macro(name = "零跑自动签到", description = "进入我的页面，执行签到并核验签到后的状态"),
+                steps
+            )
+            AppLogger.i("CheckIn", "已创建零跑自动签到流程：先进入我的，再签到并核验结果")
+            onDone(id)
+        }
+    }
+
     // ── Playback ──────────────────────────────────────────────────────────────
     fun playMacro(macroId: Long, startFromStep: Int = 0) {
         viewModelScope.launch {
