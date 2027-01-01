@@ -1,7 +1,7 @@
 package com.borgorninja.androtask.ui
 
 import android.content.Intent
-import android.provider.Settings
+import android.provider.设置
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,14 +21,14 @@ import com.borgorninja.androtask.AppLogger
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(navController: NavController) {
+fun 设置Screen(navController: NavController) {
     val context = LocalContext.current
 
     Scaffold(
         containerColor = BgDark,
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.SemiBold) },
+                title = { Text("设置", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = SurfaceDark, titleContentColor = OnBg),
                 navigationIcon = {
@@ -49,48 +49,48 @@ fun SettingsScreen(navController: NavController) {
 
             InstalledAppPickerCard()
 
-            // Permissions
-            SettingsCard(title = "Permissions", icon = Icons.Default.Security) {
+            // 运行权限
+            设置Card(title = "运行权限", icon = Icons.Default.Security) {
                 Text(
-                    "Required for recording and replaying gestures.",
+                    "录制和执行自动化任务需要以下权限。",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                SettingsButton("Accessibility Service", Icons.Default.Accessibility) {
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                设置Button("无障碍服务", Icons.Default.Accessibility) {
+                    context.startActivity(Intent(设置.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 Spacer(Modifier.height(6.dp))
-                SettingsButton("Draw Over Other Apps", Icons.Default.Layers) {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                设置Button("显示在其他应用上层", Icons.Default.Layers) {
+                    context.startActivity(Intent(设置.ACTION_MANAGE_OVERLAY_PERMISSION))
                 }
             }
 
-            // Debug / Logs
-            SettingsCard(title = "Debug", icon = Icons.Default.BugReport) {
+            // 运行日志 / Logs
+            设置Card(title = "运行日志", icon = Icons.Default.BugReport) {
                 val entryCount = remember { AppLogger.entries().size }
                 Text(
-                    "$entryCount log entries recorded this session.",
+                    "$entryCount 条日志。",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                SettingsButton("View Debug Log", Icons.Default.Terminal) {
+                设置Button("View 运行日志 Log", Icons.Default.Terminal) {
                     navController.navigate("logs")
                 }
             }
 
-            // About
-            SettingsCard(title = "About", icon = Icons.Default.Info) {
+            // 关于
+            设置Card(title = "关于", icon = Icons.Default.Info) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("AndroTask", style = MaterialTheme.typography.bodyMedium, color = OnBg)
-                    Text("v1.2.0", style = MaterialTheme.typography.bodyMedium, color = Green400)
+                    Text("自动签到助手", style = MaterialTheme.typography.bodyMedium, color = OnBg)
+                    Text("v2.0.0", style = MaterialTheme.typography.bodyMedium, color = Green400)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "No-root macro recorder using Android Accessibility Services.",
+                    "No-root macro recorder using Android 无障碍服务s.",
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
             }
@@ -99,7 +99,7 @@ fun SettingsScreen(navController: NavController) {
 }
 
 @Composable
-private fun SettingsCard(
+private fun 设置Card(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit
@@ -125,7 +125,7 @@ private fun SettingsCard(
 }
 
 @Composable
-private fun SettingsButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun 设置Button(label: String, icon: ImageVector, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
