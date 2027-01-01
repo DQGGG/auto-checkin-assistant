@@ -152,16 +152,27 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                                 .putExtra(FloatingOverlayService.CMD, FloatingOverlayService.CMD_STOP)
                         )
                     } else {
-                        // Clear previous steps and start
+                        val prefs = context.getSharedPreferences("automation_prefs", android.content.Context.MODE_PRIVATE)
+                        val targetPackage = prefs.getString("selected_target_package", null).orEmpty()
+                        if (targetPackage.isBlank()) {
+                            Toast.makeText(context, "请先在设置中搜索并选择目标应用。", Toast.LENGTH_LONG).show()
+                            return@Button
+                        }
+                        val launchIntent = context.packageManager.getLaunchIntentForPackage(targetPackage)
+                        if (launchIntent == null) {
+                            Toast.makeText(context, "目标应用未安装或无法启动，请重新选择。", Toast.LENGTH_LONG).show()
+                            return@Button
+                        }
                         MacroAccessibilityService.recordedSteps.clear()
                         steps.clear()
-                        // Start the overlay service which shows the bubble + overlay
                         context.startService(
                             Intent(context, FloatingOverlayService::class.java)
                                 .putExtra(FloatingOverlayService.CMD, FloatingOverlayService.CMD_START)
                         )
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(launchIntent)
                         Toast.makeText(context,
-                            "Recording started — perform your gestures, then tap the bubble to stop",
+                            "已打开目标应用。现在只记录该应用的无障碍点击事件，完成后点悬浮球停止。",
                             Toast.LENGTH_LONG).show()
                     }
                 },
@@ -189,7 +200,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
 
             if (isRecording) {
                 Text(
-                    "Perform your gestures on any app — they're being captured",
+                    "仅记录已选择目标应用的控件点击事件",
                     style = MaterialTheme.typography.bodySmall,
                     color = OnBgVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
