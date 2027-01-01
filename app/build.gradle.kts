@@ -12,8 +12,8 @@ android {
         applicationId = "com.dqggg.autocheckinassistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 10
+        versionName = "1.7.1"
     }
     buildTypes {
         release {
