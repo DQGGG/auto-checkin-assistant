@@ -180,7 +180,7 @@ fun MacroCard(
                     fontWeight = FontWeight.SemiBold,
                     color      = if (macro.isEnabled) OnBg else OnBgVariant)
                 Text(
-                    "${mws.个步骤.size} step${if (mws.个步骤.size == 1) "" else "s"}" +
+                    "${mws.steps.size} step${if (mws.steps.size == 1) "" else "s"}" +
                     (if (macro.loopCount > 1) "  ·  ×${macro.loopCount} 次循环" else ""),
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
