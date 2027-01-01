@@ -36,7 +36,7 @@ class MacroAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
-        AppLogger.i("A11y", "Accessibility service connected")
+        AppLogger.i("A11y", "无障碍服务已连接")
     }
     override fun onInterrupt() { AppLogger.w("A11y", "Service interrupted") }
     override fun onDestroy() {
@@ -46,15 +46,19 @@ class MacroAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!isRecording || event == null || isPlaying) return
+        if (event == null) { if (isRecording) AppLogger.w("Capture", "收到空无障碍事件"); return }
+        if (!isRecording || isPlaying) return
         if (event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
             event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED &&
             event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
             event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) return
         val targetPackage = getSharedPreferences("automation_prefs", Context.MODE_PRIVATE)
             .getString("selected_target_package", null).orEmpty()
-        if (targetPackage.isBlank() || event.packageName?.toString() != targetPackage) return
-        val sourceNode = event.source ?: return
+        val eventPackage = event.packageName?.toString().orEmpty()
+        if (targetPackage.isBlank()) { AppLogger.w("Capture", "事件未处理：尚未选择目标应用"); return }
+        if (eventPackage != targetPackage) { AppLogger.d("Capture", "忽略其他应用事件：$eventPackage；目标：$targetPackage"); return }
+        AppLogger.d("Capture", "收到目标应用事件 type=${event.eventType} package=$eventPackage")
+        val sourceNode = event.source ?: run { AppLogger.w("Capture", "目标应用事件没有 source 节点，无法读取控件"); return }
         var actionNode: AccessibilityNodeInfo? = null
         try {
             // Capture completed text-field values for replay, but never store password fields.
@@ -112,7 +116,7 @@ class MacroAccessibilityService : AccessibilityService() {
             val description = node.contentDescription?.toString().orEmpty()
             val viewId = node.viewIdResourceName.orEmpty()
             val className = node.className?.toString().orEmpty()
-            if (viewId.isBlank() && nodeText.isBlank() && description.isBlank()) return
+            if (viewId.isBlank() && nodeText.isBlank() && description.isBlank()) { AppLogger.w("Capture", "点击事件未记录：控件没有可用的 resourceId、文本或描述"); return }
             val now = System.currentTimeMillis()
             recordedSteps.add(MacroStep(
                 macroId = 0, stepIndex = recordedSteps.size,
@@ -127,9 +131,9 @@ class MacroAccessibilityService : AccessibilityService() {
                 contentDescription = description, className = className
             ))
             lastRecordedAt = now
-            AppLogger.i("Record", "Captured semantic click: " + (viewId.ifBlank { nodeText.ifBlank { description } }))
+            AppLogger.i("Record", "已捕获语义操作 type=${event.eventType} 控件=" + (viewId.ifBlank { nodeText.ifBlank { description } }) + "；当前步骤数=${recordedSteps.size}")
         } catch (e: Exception) {
-            AppLogger.w("Record", "Accessibility capture failed: " + e.message)
+            AppLogger.e("Capture", "无障碍事件捕获异常：${e.javaClass.simpleName}: ${e.message}")
         } finally {
             actionNode?.recycle()
             sourceNode.recycle()
