@@ -1,6 +1,7 @@
 package com.dqggg.autocheckinassistant
 
 import android.os.Bundle
+import android.widget.Toast
 import android.content.Intent
 import android.provider.Settings
 import android.net.Uri
@@ -79,7 +80,7 @@ private fun AutoCheckinApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context) })
+                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context); selected = 2; Toast.makeText(context, "检查任务已提交，请在「记录」页面查看结果。零跑 App 检查仅记录识别状态，不会自动启动或执行签到。", Toast.LENGTH_LONG).show() })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen(records = records)
                     else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenOverlaySettings = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, onStartRecording = { startZeroRunMode(context, "record"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) }, onStopRecording = { startZeroRunMode(context, "idle") }, onReplay = { startZeroRunMode(context, "replay"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) })
