@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Arrow返回
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,13 +78,13 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
         containerColor = BgDark,
         topBar = {
             TopAppBar(
-                title = { Text(if (macroId == 0L) "New Macro" else "Edit Macro",
+                title = { Text(if (macroId == 0L) "新建任务" else "编辑任务",
                     fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = SurfaceDark, titleContentColor = OnBg),
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = OnBg)
+                    IconButton(onClick = { navController.pop返回Stack() }) {
+                        Icon(Icons.AutoMirrored.Filled.Arrow返回, "返回", tint = OnBg)
                     }
                 }
             )
@@ -99,11 +99,11 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // Macro name
+            // 任务名称
             OutlinedTextField(
                 value         = name,
                 onValueChange = { name = it },
-                label         = { Text("Macro name") },
+                label         = { Text("任务名称") },
                 modifier      = Modifier.fillMaxWidth(),
                 singleLine    = true,
                 colors        = OutlinedTextFieldDefaults.colors(
@@ -120,7 +120,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                 OutlinedTextField(
                     value         = loopCount,
                     onValueChange = { loopCount = it.filter { c -> c.isDigit() } },
-                    label         = { Text("Loops") },
+                    label         = { Text("循环次数") },
                     modifier      = Modifier.width(100.dp),
                     singleLine    = true,
                     colors        = OutlinedTextFieldDefaults.colors(
@@ -128,20 +128,20 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                         unfocusedBorderColor = Color(0xFF444444)
                     )
                 )
-                Text("times", style = MaterialTheme.typography.bodySmall, color = OnBgVariant)
+                Text("次", style = MaterialTheme.typography.bodySmall, color = OnBgVariant)
             }
 
             // ── Big record button ──────────────────────────────────────────────
             Button(
                 onClick = {
                     if (!accessOk) {
-                        Toast.makeText(context, "Enable Accessibility Service first!",
+                        Toast.makeText(context, "请先开启无障碍服务。",
                             Toast.LENGTH_LONG).show()
                         return@Button
                     }
                     if (MacroAccessibilityService.instance == null) {
                         Toast.makeText(context,
-                            "Accessibility service not connected. Re-enable it in settings.",
+                            "无障碍服务尚未连接，请在系统设置中重新开启。",
                             Toast.LENGTH_LONG).show()
                         return@Button
                     }
@@ -191,8 +191,8 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (isRecording) "Stop recording  (${steps.size} captured)"
-                    else "Start recording",
+                    if (isRecording) "停止录制（已记录 ${steps.size} 项）"
+                    else "开始录制",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -210,13 +210,13 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
             // ── Step list ──────────────────────────────────────────────────────
             if (steps.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recorded steps (${steps.size})",
+                    Text("已记录步骤（${steps.size}）",
                         style = MaterialTheme.typography.labelMedium,
                         color = OnBgVariant,
                         modifier = Modifier.weight(1f))
                     if (!isRecording) {
                         TextButton(onClick = { steps.clear() }) {
-                            Text("Clear", color = MaterialTheme.colorScheme.error,
+                            Text("清空", color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.labelSmall)
                         }
                     }
@@ -244,7 +244,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No steps yet — press Start recording",
+                    Text("No steps yet — press 开始录制",
                         style = MaterialTheme.typography.bodySmall, color = OnBgVariant)
                 }
             } else {
@@ -256,11 +256,11 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                 onClick = {
                     val n = name.trim()
                     if (n.isEmpty()) {
-                        Toast.makeText(context, "Enter a name", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "请输入任务名称", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     if (steps.isEmpty()) {
-                        Toast.makeText(context, "Record at least one step",
+                        Toast.makeText(context, "请至少录制一个操作步骤",
                             Toast.LENGTH_SHORT).show()
                         return@Button
                     }
@@ -274,8 +274,8 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                         steps           = steps.toList(),
                         macroId         = macroId
                     ) {
-                        Toast.makeText(context, "Saved!", Toast.LENGTH_SHORT).show()
-                        navController.popBackStack()
+                        Toast.makeText(context, "保存成功", Toast.LENGTH_SHORT).show()
+                        navController.pop返回Stack()
                     }
                 },
                 modifier  = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -285,7 +285,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
             ) {
                 Icon(Icons.Default.Check, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Save macro", fontWeight = FontWeight.SemiBold)
+                Text("保存任务", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -366,7 +366,7 @@ fun SimpleStepRow(
             )
 
             IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, "Remove",
+                Icon(Icons.Default.Close, "移除",
                     modifier = Modifier.size(16.dp), tint = Color(0xFF666666))
             }
         }
