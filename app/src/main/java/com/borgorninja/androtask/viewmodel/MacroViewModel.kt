@@ -116,7 +116,8 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                 if (svc != null) break
                 kotlinx.coroutines.delay(300)
             }
-            if (svc == null) {
+            val service = svc
+            if (service == null) {
                 AppLogger.e("Play", "Accessibility service is not connected; playback cancelled")
                 return@launch
             }
@@ -138,7 +139,7 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                 var foreground = false
                 for (attempt in 0 until 20) {
                     kotlinx.coroutines.delay(300)
-                    val root = svc.rootInActiveWindow
+                    val root = service.rootInActiveWindow
                     val isTargetForeground = try {
                         root?.packageName?.toString() == targetPackage
                     } finally {
@@ -154,7 +155,7 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
             }
-            svc.playSteps(
+            service.playSteps(
                 steps           = mws.steps,
                 loopCount       = mws.macro.loopCount,
                 loopDelay       = mws.macro.loopDelay,
