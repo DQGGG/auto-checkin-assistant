@@ -36,7 +36,7 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
                     readTimeout = 10_000
                     instanceFollowRedirects = false
                     useCaches = false
-                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.4.0")
+                    setRequestProperty("User-Agent", "AutoCheckinAssistant/1.7.3")
                 }
                 val code = connection.responseCode
                 val message = connection.responseMessage ?: "无状态说明"
@@ -47,7 +47,7 @@ private class WebsiteReachabilityAdapter : CheckinAdapter {
             } catch (error: Exception) {
                 CheckinAdapterResult(
                     "连接失败",
-                    "网站入口连接检查失败（\${error.javaClass.simpleName}）；未提交任何签到操作。"
+                    "网站入口连接检查失败（${error.javaClass.simpleName}）；未提交任何签到操作。"
                 )
             } finally {
                 connection?.disconnect()
@@ -74,7 +74,7 @@ object CheckinAdapterRegistry {
     private val zeroRunAdapter: CheckinAdapter = ZeroRunPendingAdapter()
     private val unsupportedAdapter: CheckinAdapter = object : CheckinAdapter {
         override suspend fun execute(platform: PlatformEntity) = CheckinAdapterResult(
-            "不支持", "暂不支持的平台类型：\${platform.platformType}。未执行任何操作。"
+            "不支持", "暂不支持的平台类型：${platform.platformType}。未执行任何操作。"
         )
     }
 
