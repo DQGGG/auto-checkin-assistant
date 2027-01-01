@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
     private fun handleScheduledMacroIntent(source: Intent?) {
         val macroId = source?.getLongExtra(EXTRA_RUN_MACRO_ID, -1L) ?: -1L
         if (macroId < 0L) return
-        source.removeExtra(EXTRA_RUN_MACRO_ID)
+        source?.removeExtra(EXTRA_RUN_MACRO_ID)
         window.decorView.postDelayed({
             AppLogger.i("Schedule", "Starting scheduled macro from notification: " + macroId)
             viewModel.playMacro(macroId)
