@@ -122,8 +122,17 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val targetPackage = mws.steps.firstOrNull { it.targetPackage.isNotBlank() }?.targetPackage
+            val appContext = getApplication<Application>()
+            if (android.provider.Settings.canDrawOverlays(appContext)) {
+                try {
+                    val overlayIntent = android.content.Intent(appContext, com.borgorninja.androtask.FloatingOverlayService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(overlayIntent)
+                    else appContext.startService(overlayIntent)
+                } catch (e: Exception) {
+                    AppLogger.w("Play", "Unable to start floating status control: " + e.message)
+                }
+            }
             if (targetPackage != null) {
-                val appContext = getApplication<Application>()
                 val launchIntent = appContext.packageManager.getLaunchIntentForPackage(targetPackage)
                 if (launchIntent == null) {
                     AppLogger.e("Play", "Target app is not installed: " + targetPackage)
