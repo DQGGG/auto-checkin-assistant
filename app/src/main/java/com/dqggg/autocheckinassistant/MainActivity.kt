@@ -115,7 +115,7 @@ private fun OverviewScreen(platformCount: Int, enabledCount: Int, onManagePlatfo
         }
         item { Text("执行能力规划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         item { FeatureCard("网站签到", "已接入网站入口连通性预检；需要具体平台规则才能实现签到。", Icons.Default.Language) }
-        item { FeatureCard("零跑 App 自动识别", "已准备无障碍前台识别框架；当前仅识别零跑 App 是否打开，不会自动点击或执行签到。", Icons.Default.CheckCircle) }
+        item { FeatureCard("零跑 App 自动识别", "支持用户主动录制零跑 App 中可识别的普通控件点击，并按唯一语义匹配回放；遇到歧义或受保护操作会暂停，签到结果仍需人工确认。", Icons.Default.CheckCircle) }
         item { FeatureCard("后台任务", "WorkManager 联网后按约 6 小时触发适配器调度。", Icons.Default.CalendarMonth) }
         item { Text("注意：网站平台仅做入口连通性预检；零跑 App 当前仅提供前台识别框架，不会自动点击或提交签到。任何“待签到”或“已识别”状态都不代表签到成功。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -207,7 +207,7 @@ private fun AddPlatformDialog(onDismiss: () -> Unit, onSave: (String, String, St
                     FilterChip(selected = type == "零跑App", onClick = { type = "零跑App"; name = "零跑App" }, label = { Text("零跑App") })
                 }
                 if (type == "网站") OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("网站地址（可选）") }, singleLine = true, placeholder = { Text("https://example.com") })
-                if (type == "零跑App") Text("目标应用包名：com.dahua.leapmotor。添加后可在设置中开启无障碍服务；当前版本只识别应用前台打开事件，不会执行签到点击。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (type == "零跑App") Text("目标应用包名：com.dahua.leapmotor。添加后可在设置中开启无障碍服务；录制/回放仅由用户主动触发；不会自动登录、处理验证码或执行车辆控制、支付等操作。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("网站平台仅检查入口页面；零跑 App 当前只做前台识别，不登录、不点击、不提交签到。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -263,13 +263,13 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
         Text("自动化权限与运行偏好", color = MaterialTheme.colorScheme.onSurfaceVariant)
         ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("开启后仅监听包名 com.dahua.leapmotor 的前台窗口切换事件，不读取页面内容、不模拟点击、不控制车辆。") })
+        ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("服务仅处理 com.dahua.leapmotor 的无障碍事件；用户主动录制/回放时读取控件语义并执行已录制的普通控件点击，不使用坐标，不操作车辆控制或支付等受保护项目。") })
         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("打开系统无障碍设置") }
         Text("请在系统设置中手动启用“自动签到助手”无障碍服务。仅在目标 App 前台工作；录制内容保存在本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("运行状态悬浮窗", fontWeight = FontWeight.SemiBold); Text("录制或回放时显示可拖动的小窗，展示当前状态与步骤进度。首次使用需允许“显示在其他应用上层”。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); OutlinedButton(onClick = onOpenOverlaySettings, modifier = Modifier.fillMaxWidth()) { Text("授权悬浮窗显示") } } }
         HorizontalDivider()
         Text("签到流程录制与回放", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("先开始录制，再在零跑 App 中手动完成一次签到，回到本应用停止录制。回放只重放已记录的可识别控件点击，不使用坐标、不操作车辆控制项。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("先开始录制，再在零跑 App 中手动走一遍目标流程，回到本应用停止录制。回放只执行唯一匹配的语义控件；页面变化、控件歧义或受保护操作会安全暂停。回放结束不代表签到成功，必须人工核实。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onStartRecording, modifier = Modifier.fillMaxWidth()) { Text("开始录制并打开零跑 App") }
         OutlinedButton(onClick = onStopRecording, modifier = Modifier.fillMaxWidth()) { Text("停止并保存录制流程") }
         OutlinedButton(onClick = onReplay, modifier = Modifier.fillMaxWidth()) { Text("回放已保存流程") }
