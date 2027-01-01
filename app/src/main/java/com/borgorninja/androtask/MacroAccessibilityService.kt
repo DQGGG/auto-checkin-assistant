@@ -33,6 +33,7 @@ class MacroAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastRecordedAt: Long = 0L
+    @Volatile private var lastMatchedConditionText: String? = null
 
     override fun onServiceConnected() {
         instance = this
@@ -193,6 +194,7 @@ class MacroAccessibilityService : AccessibilityService() {
             return
         }
         isPlaying = true
+        lastMatchedConditionText = null
         currentStepNumber = 0
         currentStepTotal = steps.size
         scope.launch {
@@ -270,6 +272,7 @@ class MacroAccessibilityService : AccessibilityService() {
                         AppLogger.e("Play", "Safe pause at step ${step.stepIndex + 1}: timed out waiting for text [${step.nodeText}]")
                         isPlaying = false
                     } else {
+                        lastMatchedConditionText = found
                         AppLogger.i("CheckIn", "页面条件已满足：${found}")
                     }
                 } else {
@@ -279,6 +282,11 @@ class MacroAccessibilityService : AccessibilityService() {
             }
 
             StepType.TAP, StepType.LONG_PRESS -> {
+                if (step.type == StepType.TAP && step.nodeText == "立即签到" &&
+                    lastMatchedConditionText == "赚能量") {
+                    AppLogger.i("CheckIn", "检测到「赚能量」状态，今天可能已签到；跳过重复签到点击")
+                    return
+                }
                 if (step.targetPackage.isNotBlank()) {
                     val result = performSemanticAction(step)
                     if (result != "success") {
@@ -327,8 +335,12 @@ class MacroAccessibilityService : AccessibilityService() {
             }
 
             StepType.BACK -> {
-                val ok = performGlobalAction(GLOBAL_ACTION_BACK)
-                AppLogger.d("Dispatch","BACK ok=$ok"); delay(200)
+                if (lastMatchedConditionText == "赚能量") {
+                    AppLogger.i("CheckIn", "已处于「赚能量」状态，无需退出签到页面")
+                } else {
+                    val ok = performGlobalAction(GLOBAL_ACTION_BACK)
+                    AppLogger.d("Dispatch","BACK ok=$ok"); delay(200)
+                }
             }
             StepType.HOME -> {
                 val ok = performGlobalAction(GLOBAL_ACTION_HOME)
