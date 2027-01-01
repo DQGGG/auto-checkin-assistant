@@ -197,6 +197,9 @@ class MacroAccessibilityService : AccessibilityService() {
         lastMatchedConditionText = null
         currentStepNumber = 0
         currentStepTotal = steps.size
+        if (steps.any { it.targetPackage == "com.dahua.leapmotor" }) {
+            AppLogger.i("CheckIn", "本次零跑签到任务已启动，正在核验当前页面状态")
+        }
         scope.launch {
             acquireWakeLock()
             AppLogger.i("Play", "Playback started — ${steps.size} steps, loops=$loopCount, speed=${speedMultiplier}x")
@@ -270,6 +273,12 @@ class MacroAccessibilityService : AccessibilityService() {
                     val found = waitForSemanticText(step.targetPackage, step.nodeText, step.duration.coerceIn(1000L, 60000L))
                     if (found == null) {
                         AppLogger.e("Play", "Safe pause at step ${step.stepIndex + 1}: timed out waiting for text [${step.nodeText}]")
+                        if (step.targetPackage == "com.dahua.leapmotor" &&
+                            (step.nodeText.contains("签到成功") || step.nodeText.contains("已签到"))) {
+                            AppLogger.e("CheckIn", "签到结果无法确认：未检测到「签到成功」或「已签到」明确提示，已安全停止")
+                        } else if (step.targetPackage == "com.dahua.leapmotor") {
+                            AppLogger.e("CheckIn", "无法确认零跑签到页面状态，已安全停止；未推断签到成功")
+                        }
                         isPlaying = false
                     } else {
                         lastMatchedConditionText = found
