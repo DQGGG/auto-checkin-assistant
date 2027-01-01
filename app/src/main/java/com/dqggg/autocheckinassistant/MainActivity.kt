@@ -240,7 +240,7 @@ private fun RecordsScreen(records: List<CheckinRecordEntity>) {
 private fun isZeroRunAccessibilityEnabled(context: android.content.Context): Boolean {
     val expected = ComponentName(context, com.dqggg.autocheckinassistant.accessibility.ZeroRunAccessibilityService::class.java)
     val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-    val splitter = TextUtils.SimpleStringSplitter(":")
+    val splitter = TextUtils.SimpleStringSplitter(':')
     splitter.setString(enabled)
     while (splitter.hasNext()) if (ComponentName.unflattenFromString(splitter.next()) == expected) return true
     return false
