@@ -116,26 +116,56 @@ class MacroAccessibilityService : AccessibilityService() {
             }
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
-            val nodeText = node.text?.toString().orEmpty()
-            val description = node.contentDescription?.toString().orEmpty()
-            val viewId = node.viewIdResourceName.orEmpty()
-            val className = node.className?.toString().orEmpty()
-            if (viewId.isBlank() && nodeText.isBlank() && description.isBlank()) { AppLogger.w("Capture", "点击事件未记录：控件没有可用的 resourceId、文本或描述"); return }
-            val now = System.currentTimeMillis()
-            recordedSteps.add(MacroStep(
-                macroId = 0, stepIndex = recordedSteps.size,
-                type = when (event.eventType) {
-                    AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> StepType.LONG_PRESS
-                    AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && event.scrollDeltaY < 0) StepType.SCROLL_UP else StepType.SCROLL_DOWN
-                    else -> StepType.TAP
-                },
-                x = bounds.centerX().toFloat(), y = bounds.centerY().toFloat(),
-                delayBefore = if (recordedSteps.isEmpty()) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
-                targetPackage = targetPackage, viewId = viewId, nodeText = nodeText,
-                contentDescription = description, className = className
-            ))
-            lastRecordedAt = now
-            AppLogger.i("Record", "已捕获语义操作 type=${event.eventType} 控件=" + (viewId.ifBlank { nodeText.ifBlank { description } }) + "；当前步骤数=${recordedSteps.size}")
+            fun hasSelector(candidate: AccessibilityNodeInfo): Boolean =
+                !candidate.viewIdResourceName.isNullOrBlank() ||
+                    !candidate.text.isNullOrBlank() ||
+                    !candidate.contentDescription.isNullOrBlank()
+            fun findDescendantSelector(parent: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+                if (depth <= 0) return null
+                for (index in 0 until parent.childCount) {
+                    val child = parent.getChild(index) ?: continue
+                    val found = try {
+                        if (hasSelector(child)) AccessibilityNodeInfo.obtain(child)
+                        else findDescendantSelector(child, depth - 1)
+                    } finally {
+                        child.recycle()
+                    }
+                    if (found != null) return found
+                }
+                return null
+            }
+            // Clickable containers often have no label themselves; their visible "我的"
+            // text is exposed by a child node. Save that child selector and resolve its
+            // clickable ancestor again during playback.
+            val descendantSelector = if (hasSelector(node)) null else findDescendantSelector(node, 5)
+            val selectorNode = descendantSelector ?: node
+            try {
+                val nodeText = selectorNode.text?.toString().orEmpty()
+                val description = selectorNode.contentDescription?.toString().orEmpty()
+                val viewId = selectorNode.viewIdResourceName.orEmpty()
+                val className = selectorNode.className?.toString().orEmpty()
+                if (viewId.isBlank() && nodeText.isBlank() && description.isBlank()) {
+                    AppLogger.w("Capture", "点击事件未记录：可点击容器及其子控件均没有 resourceId、文本或描述")
+                    return
+                }
+                val now = System.currentTimeMillis()
+                recordedSteps.add(MacroStep(
+                    macroId = 0, stepIndex = recordedSteps.size,
+                    type = when (event.eventType) {
+                        AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> StepType.LONG_PRESS
+                        AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && event.scrollDeltaY < 0) StepType.SCROLL_UP else StepType.SCROLL_DOWN
+                        else -> StepType.TAP
+                    },
+                    x = bounds.centerX().toFloat(), y = bounds.centerY().toFloat(),
+                    delayBefore = if (recordedSteps.isEmpty()) 0L else (now - lastRecordedAt).coerceIn(0L, 60000L),
+                    targetPackage = targetPackage, viewId = viewId, nodeText = nodeText,
+                    contentDescription = description, className = className
+                ))
+                lastRecordedAt = now
+                AppLogger.i("Record", "已捕获语义操作 type=${event.eventType} 控件=" + (viewId.ifBlank { nodeText.ifBlank { description } }) + "；当前步骤数=${recordedSteps.size}")
+            } finally {
+                descendantSelector?.recycle()
+            }
         } catch (e: Exception) {
             AppLogger.e("Capture", "无障碍事件捕获异常：${e.javaClass.simpleName}: ${e.message}")
         } finally {
@@ -355,28 +385,50 @@ class MacroAccessibilityService : AccessibilityService() {
         try {
             if (root.packageName?.toString() != step.targetPackage) return "target app is not foreground"
             val matches = mutableListOf<AccessibilityNodeInfo>()
+            val matchKeys = mutableSetOf<String>()
+            val scrollAction = step.type == StepType.SCROLL_UP || step.type == StepType.SCROLL_DOWN
+            fun isActionable(node: AccessibilityNodeInfo): Boolean =
+                if (scrollAction) node.isScrollable else node.isClickable
+            fun selectorMatches(node: AccessibilityNodeInfo): Boolean {
+                val idMatch = step.viewId.isNotBlank() && node.viewIdResourceName == step.viewId
+                val textMatch = step.nodeText.isNotBlank() && node.text?.toString() == step.nodeText
+                val descriptionMatch = step.contentDescription.isNotBlank() &&
+                    node.contentDescription?.toString() == step.contentDescription
+                return idMatch || textMatch || descriptionMatch
+            }
+            fun addActionableAncestor(selector: AccessibilityNodeInfo) {
+                var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(selector)
+                var depth = 0
+                while (current != null && depth <= 8) {
+                    val candidate = current
+                    if (isActionable(candidate)) {
+                        val bounds = android.graphics.Rect()
+                        candidate.getBoundsInScreen(bounds)
+                        val key = bounds.flattenToString() + "|" +
+                            candidate.className?.toString().orEmpty() + "|" +
+                            candidate.viewIdResourceName.orEmpty()
+                        if (matchKeys.add(key)) matches.add(AccessibilityNodeInfo.obtain(candidate))
+                        candidate.recycle()
+                        return
+                    }
+                    val parent = candidate.parent
+                    candidate.recycle()
+                    current = parent
+                    depth++
+                }
+            }
             fun collect(node: AccessibilityNodeInfo) {
-                val selectorMatches = when {
-                    step.viewId.isNotBlank() -> node.viewIdResourceName == step.viewId
-                    step.nodeText.isNotBlank() -> node.text?.toString() == step.nodeText
-                    step.contentDescription.isNotBlank() -> node.contentDescription?.toString() == step.contentDescription
-                    else -> false
-                }
-                val classMatches = step.className.isBlank() || node.className?.toString() == step.className
-                val actionable = when (step.type) {
-                    StepType.SCROLL_UP, StepType.SCROLL_DOWN -> node.isScrollable
-                    else -> node.isClickable
-                }
-                if (selectorMatches && classMatches && actionable) matches.add(AccessibilityNodeInfo.obtain(node))
+                val classMatches = step.className.isBlank() ||
+                    node.className?.toString() == step.className
+                if (classMatches && selectorMatches(node)) addActionableAncestor(node)
                 for (index in 0 until node.childCount) {
                     val child = node.getChild(index) ?: continue
-                    collect(child)
-                    child.recycle()
+                    try { collect(child) } finally { child.recycle() }
                 }
             }
             collect(root)
             try {
-                if (matches.isEmpty()) return "control not found"
+                if (matches.isEmpty()) return "control not found (including clickable ancestor)"
                 if (matches.size != 1) return "ambiguous control match (" + matches.size + ")"
                 val action = when (step.type) {
                     StepType.LONG_PRESS -> AccessibilityNodeInfo.ACTION_LONG_CLICK
