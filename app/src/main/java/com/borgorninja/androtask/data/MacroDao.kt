@@ -58,6 +58,9 @@ interface MacroDao {
     @Query("SELECT * FROM scheduled_triggers WHERE macroId = :macroId")
     fun getTriggersForMacro(macroId: Long): Flow<List<ScheduledTrigger>>
 
+    @Query("SELECT * FROM scheduled_triggers WHERE macroId = :macroId")
+    suspend fun getTriggersListForMacro(macroId: Long): List<ScheduledTrigger>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrigger(trigger: ScheduledTrigger): Long
 
@@ -66,6 +69,9 @@ interface MacroDao {
 
     @Query("DELETE FROM scheduled_triggers WHERE id = :id")
     suspend fun deleteTrigger(id: Long)
+
+    @Query("DELETE FROM scheduled_triggers WHERE macroId = :macroId")
+    suspend fun deleteTriggersForMacro(macroId: Long)
 
     @Query("SELECT * FROM scheduled_triggers WHERE isEnabled = 1")
     suspend fun getEnabledTriggers(): List<ScheduledTrigger>
