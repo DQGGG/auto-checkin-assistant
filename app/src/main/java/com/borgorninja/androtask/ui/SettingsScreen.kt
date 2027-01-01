@@ -47,6 +47,8 @@ fun SettingsScreen(navController: NavController) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
+            InstalledAppPickerCard()
+
             // Permissions
             SettingsCard(title = "Permissions", icon = Icons.Default.Security) {
                 Text(
