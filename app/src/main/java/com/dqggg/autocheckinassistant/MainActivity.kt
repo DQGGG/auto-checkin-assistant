@@ -91,6 +91,10 @@ private fun AutoCheckinApp() {
                         } else if (zeroRunEnabled && context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor") == null) {
                             Toast.makeText(context, "未检测到零跑 App，请先安装或更新零跑 App。", Toast.LENGTH_LONG).show()
                         } else {
+                            if (zeroRunEnabled) {
+                                context.getSharedPreferences("zero_run_accessibility", 0).edit()
+                                    .putLong("last_foreground_seen_at", 0L).apply()
+                            }
                             CheckinScheduler.runOnce(context, if (zeroRunEnabled) 5 else 0)
                             selected = 2
                             if (zeroRunEnabled) {
