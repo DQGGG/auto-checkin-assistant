@@ -76,7 +76,7 @@ fun SettingsScreen(navController: NavController) {
                     style = MaterialTheme.typography.bodySmall, color = OnBgVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                SettingsButton("查看运行日志", Icons.Default.Terminal) {
+                SettingsButton("查看并分享运行日志", Icons.Default.Terminal) {
                     navController.navigate("logs")
                 }
             }
