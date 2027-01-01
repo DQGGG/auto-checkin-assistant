@@ -79,11 +79,13 @@ class FloatingOverlayService : Service() {
         val dismissPi = pi(1, CMD_DISMISS)
         val builder   = NotificationCompat.Builder(this, MainActivity.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(if (isRecording) "Recording…" else "AndroTask ready")
+            .setContentTitle(when { isRecording -> "正在录制操作"; MacroAccessibilityService.isPlaying -> "自动任务运行中"; else -> "自动签到助手已就绪" })
             .setContentText(
-                if (isRecording)
-                    "Tap bubble to stop  ·  ${MacroAccessibilityService.recordedSteps.size} steps"
-                else "Tap bubble to start recording"
+                when {
+                    isRecording -> "已记录 ${MacroAccessibilityService.recordedSteps.size} 项，点击悬浮球停止录制"
+                    MacroAccessibilityService.isPlaying -> "正在执行第 ${MacroAccessibilityService.currentStepNumber}/${MacroAccessibilityService.currentStepTotal} 步"
+                    else -> "悬浮控制球已启用，点击开始录制"
+                }
             )
             .setContentIntent(togglePi)
             .setOngoing(true)
@@ -120,7 +122,7 @@ class FloatingOverlayService : Service() {
         val old = bubbleView ?: return
         val oldLp = old.layoutParams as WindowManager.LayoutParams
         runCatching { wm.removeView(old) }; bubbleView = null
-        val px = (56 * resources.displayMetrics.density).toInt()
+        val px = (68 * resources.displayMetrics.density).toInt()
         val lp = baseLp(px, px).apply { gravity = oldLp.gravity; x = oldLp.x; y = oldLp.y }
         val v  = BubbleView(this)
         setupDrag(v, lp) { if (isRecording) stopRecordingAndHide() else startRecording() }
