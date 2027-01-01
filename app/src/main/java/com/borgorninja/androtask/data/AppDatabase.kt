@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities     = [Macro::class, MacroStep::class, ScheduledTrigger::class],
-    version      = 3,
+    version      = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -51,10 +51,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v3 → v4: semantic accessibility selectors for recorded steps
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `macro_steps` ADD COLUMN `targetPackage` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `macro_steps` ADD COLUMN `viewId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `macro_steps` ADD COLUMN `nodeText` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `macro_steps` ADD COLUMN `contentDescription` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `macro_steps` ADD COLUMN `className` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(context, AppDatabase::class.java, "androtask.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
