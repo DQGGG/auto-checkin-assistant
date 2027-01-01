@@ -58,7 +58,7 @@ class FloatingOverlayService : Service() {
         when (intent?.getStringExtra(CMD)) {
             CMD_START       -> startRecording()
             CMD_STOP        -> stopRecordingAndHide()
-            CMD_TOGGLE      -> if (isRecording) stopRecordingAndHide() else startRecording()
+            CMD_TOGGLE      -> when { MacroAccessibilityService.isPlaying -> MacroAccessibilityService.instance?.stopPlayback(); isRecording -> stopRecordingAndHide(); else -> startRecording() }
             CMD_DISMISS     -> { AppLogger.i("Overlay", "Dismissed by user"); stopRecordingAndHide(); stopSelf() }
             CMD_PICK_START  -> showCoordPicker(intent.getStringExtra(EXTRA_PICK_FIELD) ?: FIELD_XY)
             CMD_PICK_CANCEL -> hideCoordPicker()
@@ -111,7 +111,7 @@ class FloatingOverlayService : Service() {
         val px = (68 * resources.displayMetrics.density).toInt()
         val lp = baseLp(px, px).apply { gravity = Gravity.TOP or Gravity.START; x = 16; y = 320 }
         val v  = BubbleView(this)
-        setupDrag(v, lp) { if (isRecording) stopRecordingAndHide() else startRecording() }
+        setupDrag(v, lp) { if (MacroAccessibilityService.isPlaying) MacroAccessibilityService.instance?.stopPlayback() else if (isRecording) stopRecordingAndHide() else startRecording() }
         wm.addView(v, lp); bubbleView = v
     }
 
@@ -126,13 +126,13 @@ class FloatingOverlayService : Service() {
         val px = (68 * resources.displayMetrics.density).toInt()
         val lp = baseLp(px, px).apply { gravity = oldLp.gravity; x = oldLp.x; y = oldLp.y }
         val v  = BubbleView(this)
-        setupDrag(v, lp) { if (isRecording) stopRecordingAndHide() else startRecording() }
+        setupDrag(v, lp) { if (MacroAccessibilityService.isPlaying) MacroAccessibilityService.instance?.stopPlayback() else if (isRecording) stopRecordingAndHide() else startRecording() }
         wm.addView(v, lp); bubbleView = v
     }
 
     // ── Recording ─────────────────────────────────────────────────────────────
     private fun startRecording() {
-        if (isRecording) return
+        if (isRecording || MacroAccessibilityService.isPlaying) return
         isRecording = true
         MacroAccessibilityService.isRecording = true
         MacroAccessibilityService.recordedSteps.clear()
