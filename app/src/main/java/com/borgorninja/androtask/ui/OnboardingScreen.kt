@@ -184,7 +184,7 @@ private fun PermissionRow(
     }
 }
 
-fun isAccessibility去开启d(context: Context): Boolean {
+fun isAccessibilityEnabled(context: Context): Boolean {
     if (MacroAccessibilityService.instance != null) return true
     val enabled = Settings.Secure.getString(
         context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
