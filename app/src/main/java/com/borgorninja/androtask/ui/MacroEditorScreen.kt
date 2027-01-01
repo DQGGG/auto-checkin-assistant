@@ -84,7 +84,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                     containerColor = SurfaceDark, titleContentColor = OnBg),
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.Arrow返回, "返回", tint = OnBg)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = OnBg)
                     }
                 }
             )
@@ -275,7 +275,7 @@ fun MacroEditorScreen(navController: NavController, macroId: Long, vm: MacroView
                         macroId         = macroId
                     ) {
                         Toast.makeText(context, "保存成功", Toast.LENGTH_SHORT).show()
-                        navController.pop返回Stack()
+                        navController.popBackStack()
                     }
                 },
                 modifier  = Modifier.fillMaxWidth().padding(bottom = 12.dp),
