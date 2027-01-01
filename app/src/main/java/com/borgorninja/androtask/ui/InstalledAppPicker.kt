@@ -26,7 +26,7 @@ fun InstalledAppPickerCard() {
     val prefs = remember(context) {
         context.getSharedPreferences("automation_prefs", android.content.Context.MODE_PRIVATE)
     }
-    var query by remember { mutableStateOf("零跑") }
+    var query by remember { mutableStateOf("") }
     var selectedPackage by remember {
         mutableStateOf(prefs.getString("selected_target_package", null).orEmpty())
     }
