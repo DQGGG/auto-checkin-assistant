@@ -86,7 +86,7 @@ private fun AutoCheckinApp() {
                     0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context); selected = 2; Toast.makeText(context, "检查任务已提交，请在「记录」页面查看结果。零跑 App 检查仅记录识别状态，不会自动启动或执行签到。", Toast.LENGTH_LONG).show() })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen(records = records)
-                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenOverlaySettings = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, onStartRecording = { if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先在系统无障碍设置中启用自动签到助手服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示，再开始录制。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App，请先安装或更新应用。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "record"); context.startActivity(launch) } } }, onStopRecording = { startZeroRunMode(context, "idle"); Toast.makeText(context, "已停止录制，步骤已保存在本机。", Toast.LENGTH_SHORT).show() }, onReplay = { val steps = try { JSONArray(context.getSharedPreferences("zero_run_accessibility", 0).getString("workflow_steps", "[]")) } catch (_: Exception) { JSONArray() }; if (steps.length() == 0) Toast.makeText(context, "尚无可回放的录制步骤，请先录制。", Toast.LENGTH_LONG).show() else if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先启用无障碍服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "replay"); context.startActivity(launch) } } })
+                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenOverlaySettings = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, onStartRecording = { if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先在系统无障碍设置中启用自动签到助手服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示，再开始录制。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App，请先安装或更新应用。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "record"); context.startActivity(launch) } } }, onStopRecording = { val prefs = context.getSharedPreferences("zero_run_accessibility", 0); if (prefs.getString("workflow_mode", "idle") == "record") { startZeroRunMode(context, "idle"); Toast.makeText(context, "已停止录制，步骤已保存在本机。", Toast.LENGTH_SHORT).show() } else { Toast.makeText(context, "当前没有正在进行的录制任务。", Toast.LENGTH_SHORT).show() } }, onReplay = { val steps = try { JSONArray(context.getSharedPreferences("zero_run_accessibility", 0).getString("workflow_steps", "[]")) } catch (_: Exception) { JSONArray() }; if (steps.length() == 0) Toast.makeText(context, "尚无可回放的录制步骤，请先录制。", Toast.LENGTH_LONG).show() else if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先启用无障碍服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "replay"); context.startActivity(launch) } } })
                 }
             }
         }
@@ -249,7 +249,8 @@ private fun isZeroRunAccessibilityEnabled(context: android.content.Context): Boo
 private fun startZeroRunMode(context: android.content.Context, mode: String) {
     val prefs = context.getSharedPreferences("zero_run_accessibility", 0)
     val editor = prefs.edit().putString("workflow_mode", mode).putInt("workflow_cursor", 0)
-    if (mode == "record") editor.putString("workflow_steps", "[]").putInt("workflow_step_count", 0)
+    if (mode == "record") editor.putString("workflow_steps", "[]").putInt("workflow_step_count", 0).putString("workflow_result", "")
+    if (mode == "replay") editor.putString("workflow_result", "")
     editor.apply()
 }
 
@@ -258,9 +259,34 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("auto_checkin_settings", 0) }
     var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
+    val workflowPreferences = remember(context) { context.getSharedPreferences("zero_run_accessibility", 0) }
+    var workflowMode by remember(workflowPreferences) { mutableStateOf(workflowPreferences.getString("workflow_mode", "idle") ?: "idle") }
+    var workflowStepCount by remember(workflowPreferences) { mutableIntStateOf(workflowPreferences.getInt("workflow_step_count", 0)) }
+    var workflowCursor by remember(workflowPreferences) { mutableIntStateOf(workflowPreferences.getInt("workflow_cursor", 0)) }
+    var workflowResult by remember(workflowPreferences) { mutableStateOf(workflowPreferences.getString("workflow_result", "") ?: "") }
+    DisposableEffect(workflowPreferences) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            when (key) {
+                "workflow_mode" -> workflowMode = prefs.getString("workflow_mode", "idle") ?: "idle"
+                "workflow_step_count" -> workflowStepCount = prefs.getInt("workflow_step_count", 0)
+                "workflow_cursor" -> workflowCursor = prefs.getInt("workflow_cursor", 0)
+                "workflow_result" -> workflowResult = prefs.getString("workflow_result", "") ?: ""
+            }
+        }
+        workflowPreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { workflowPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("自动化权限与运行偏好", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("录制与回放状态", fontWeight = FontWeight.SemiBold)
+                Text(when (workflowMode) { "record" -> "正在录制"; "replay" -> "正在回放"; else -> "当前未运行" }, color = MaterialTheme.colorScheme.primary)
+                Text("已保存步骤：$workflowStepCount · 回放进度：${workflowCursor.coerceAtMost(workflowStepCount)}/$workflowStepCount", style = MaterialTheme.typography.bodySmall)
+                if (workflowResult.isNotBlank()) Text("最近结果：$workflowResult", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
         ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("服务仅处理 com.dahua.leapmotor 的无障碍事件；用户主动录制/回放时读取控件语义并执行已录制的普通控件点击，不使用坐标，不操作车辆控制或支付等受保护项目。") })
