@@ -3,6 +3,7 @@ package com.dqggg.autocheckinassistant
 import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -59,9 +60,10 @@ private fun AutoCheckinApp() {
         Destination("设置", Icons.Default.Settings)
     )
     var selected by remember { mutableIntStateOf(0) }
-    MaterialTheme(colorScheme = lightColorScheme()) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF176B5B), secondary = androidx.compose.ui.graphics.Color(0xFFB77932), background = androidx.compose.ui.graphics.Color(0xFFF4F7F6), surface = androidx.compose.ui.graphics.Color(0xFFFFFFFF))) {
         Scaffold(
-            topBar = { CenterAlignedTopAppBar(title = { Text("自动签到助手", fontWeight = FontWeight.SemiBold) }) },
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = { CenterAlignedTopAppBar(title = { Text("自动签到助手", fontWeight = FontWeight.SemiBold) }, colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
             bottomBar = {
                 NavigationBar {
                     destinations.forEachIndexed { index, item ->
@@ -80,7 +82,7 @@ private fun AutoCheckinApp() {
                     0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context) })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen(records = records)
-                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onStartRecording = { startZeroRunMode(context, "record"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) }, onStopRecording = { startZeroRunMode(context, "idle") }, onReplay = { startZeroRunMode(context, "replay"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) })
+                    else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenOverlaySettings = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, onStartRecording = { startZeroRunMode(context, "record"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) }, onStopRecording = { startZeroRunMode(context, "idle") }, onReplay = { startZeroRunMode(context, "replay"); context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity) })
                 }
             }
         }
@@ -231,7 +233,6 @@ private fun RecordsScreen(records: List<CheckinRecordEntity>) {
     }
 }
 
-@Composable
 private fun startZeroRunMode(context: android.content.Context, mode: String) {
     val prefs = context.getSharedPreferences("zero_run_accessibility", 0)
     val editor = prefs.edit().putString("workflow_mode", mode).putInt("workflow_cursor", 0)
@@ -240,17 +241,19 @@ private fun startZeroRunMode(context: android.content.Context, mode: String) {
 }
 
 @Composable
-private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibilitySettings: () -> Unit, onStartRecording: () -> Unit, onStopRecording: () -> Unit, onReplay: () -> Unit) {
+private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibilitySettings: () -> Unit, onOpenOverlaySettings: () -> Unit, onStartRecording: () -> Unit, onStopRecording: () -> Unit, onReplay: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("auto_checkin_settings", 0) }
     var scheduled by remember(preferences) { mutableStateOf(preferences.getBoolean("periodic_schedule_enabled", false)) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("自动化权限与运行偏好", color = MaterialTheme.colorScheme.onSurfaceVariant)
         ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
         ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("开启后仅监听包名 com.dahua.leapmotor 的前台窗口切换事件，不读取页面内容、不模拟点击、不控制车辆。") })
         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("打开系统无障碍设置") }
         Text("请在系统设置中手动启用“自动签到助手”无障碍服务。仅在目标 App 前台工作；录制内容保存在本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("运行状态悬浮窗", fontWeight = FontWeight.SemiBold); Text("录制或回放时显示可拖动的小窗，展示当前状态与步骤进度。首次使用需允许“显示在其他应用上层”。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); OutlinedButton(onClick = onOpenOverlaySettings, modifier = Modifier.fillMaxWidth()) { Text("授权悬浮窗显示") } } }
         HorizontalDivider()
         Text("签到流程录制与回放", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("先开始录制，再在零跑 App 中手动完成一次签到，回到本应用停止录制。回放只重放已记录的可识别控件点击，不使用坐标、不操作车辆控制项。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -260,6 +263,6 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
         HorizontalDivider()
         ListItem(headlineContent = { Text("本地数据") }, supportingContent = { Text("平台配置和调度记录使用 Room 数据库存储在本机。") })
         HorizontalDivider()
-        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.6.0 · 签到流程录制与安全回放") })
+        ListItem(headlineContent = { Text("版本") }, supportingContent = { Text("自动签到助手 1.7.0 · 流程录制、回放与运行悬浮窗") })
     }
 }
