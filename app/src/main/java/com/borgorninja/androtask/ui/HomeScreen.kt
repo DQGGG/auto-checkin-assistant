@@ -124,7 +124,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                 }
             }
 
-            if (zeroRunInstalled && macrosWS.none { it.macro.name == "零跑自动签到" }) {
+            if (zeroRunInstalled) {
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -145,7 +145,7 @@ fun HomeScreen(navController: NavController, vm: MacroViewModel) {
                         }
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("一键执行零跑自动签到",
+                            Text("执行 / 更新零跑自动签到",
                                 color = Green400, fontWeight = FontWeight.SemiBold)
                             Text("自动进入「我的」并执行签到；只认可「签到成功 / 已签到」明确提示，无法确认时会安全停止。",
                                 color = OnBgVariant, style = MaterialTheme.typography.bodySmall)
