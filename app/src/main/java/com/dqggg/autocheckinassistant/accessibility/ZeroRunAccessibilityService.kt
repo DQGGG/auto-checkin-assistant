@@ -45,7 +45,8 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         val viewId = source.viewIdResourceName.orEmpty()
         val text = source.text?.toString().orEmpty().take(160)
         val description = source.contentDescription?.toString().orEmpty().take(160)
-        if (viewId.isBlank() && text.isBlank() && description.isBlank()) {
+        if ((viewId.isBlank() && text.isBlank() && description.isBlank()) ||
+            isSensitiveAction(viewId, text, description)) {
             source.recycle()
             return
         }
@@ -53,7 +54,18 @@ class ZeroRunAccessibilityService : AccessibilityService() {
         val steps = try { JSONArray(prefs.getString(KEY_STEPS, "[]")) } catch (_: Exception) { JSONArray() }
         steps.put(JSONObject().apply { put("viewId", viewId); put("text", text); put("description", description) })
         prefs.edit().putString(KEY_STEPS, steps.toString()).putInt(KEY_STEP_COUNT, steps.length()).apply()
+        updateOverlayText("正在录制 · 已记录 ${steps.length()} 步")
         source.recycle()
+    }
+
+    private fun isSensitiveAction(viewId: String, text: String, description: String): Boolean {
+        val value = "$viewId $text $description".lowercase()
+        val blocked = listOf(
+            "车辆", "车控", "空调", "解锁", "上锁", "车窗", "后备箱", "寻车",
+            "启动", "远程控制", "充电", "支付", "付款", "充值", "订单", "银行卡",
+            "密码", "验证码", "删除", "注销", "退出登录"
+        )
+        return blocked.any { value.contains(it) }
     }
 
     private fun performNextRecordedClick() {
@@ -68,6 +80,12 @@ class ZeroRunAccessibilityService : AccessibilityService() {
             return
         }
         val step = steps.optJSONObject(cursor)
+        if (step == null || isSensitiveAction(
+                step.optString("viewId"), step.optString("text"), step.optString("description")
+            )) {
+            stopReplay("第 ${cursor + 1} 步涉及受保护操作或步骤无效，已安全暂停。")
+            return
+        }
         val root = rootInActiveWindow
         if (step == null || root == null) { stopReplay("当前页面无法读取，回放已暂停。"); return }
         val target = findMatchingNode(root, step)
@@ -110,6 +128,7 @@ class ZeroRunAccessibilityService : AccessibilityService() {
     private fun stopReplay(message: String) {
         getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
             .putString(KEY_MODE, MODE_IDLE).putString(KEY_RESULT, message).apply()
+        handler.removeCallbacksAndMessages(null)
         replayBusy = false
         hideOverlay()
     }
@@ -139,15 +158,18 @@ class ZeroRunAccessibilityService : AccessibilityService() {
             background = GradientDrawable().apply { setColor(Color.rgb(183, 104, 55)); cornerRadius = 28f }
             setOnClickListener {
                 prefs.edit().putString(KEY_MODE, MODE_IDLE).putString(KEY_RESULT, "已通过悬浮窗手动停止。").apply()
-                replayBusy = false; hideOverlay()
+                handler.removeCallbacksAndMessages(null)
+                replayBusy = false
+                hideOverlay()
             }
         }
         container.addView(status); container.addView(stop)
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 18; y = 180 }
-        container.setOnTouchListener { _, event ->
+        status.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> { dragX = event.rawX.toInt() - params.x; dragY = event.rawY.toInt() - params.y; true }
                 MotionEvent.ACTION_MOVE -> { params.x = (event.rawX.toInt() - dragX).coerceAtLeast(0); params.y = (event.rawY.toInt() - dragY).coerceAtLeast(0); try { wm.updateViewLayout(container, params) } catch (_: Exception) {}; true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
                 else -> false
             }
         }
