@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.*
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
 import androidx.core.app.NotificationCompat
 import com.borgorninja.androtask.data.MacroStep
 import com.borgorninja.androtask.data.StepType
@@ -20,6 +22,8 @@ class FloatingOverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var bubbleView:      View? = null
+    private var statusPanelView: TextView? = null
+    private var statusPanelLp: WindowManager.LayoutParams? = null
     private var overlayView:     View? = null
     private var coordPickerView: View? = null
     private var isRecording = false
@@ -27,6 +31,7 @@ class FloatingOverlayService : Service() {
     private val statusRefresh = object : Runnable {
         override fun run() {
             bubbleView?.invalidate()
+            refreshStatusPanel()
             statusHandler.postDelayed(this, 500L)
         }
     }
@@ -69,7 +74,7 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         statusHandler.removeCallbacks(statusRefresh)
         MacroAccessibilityService.isRecording = false
-        removeBubble(); removeOverlay(); hideCoordPicker()
+        removeStatusPanel(); removeBubble(); removeOverlay(); hideCoordPicker()
         AppLogger.i("Overlay", "Service destroyed")
         super.onDestroy()
     }
@@ -113,8 +118,66 @@ class FloatingOverlayService : Service() {
         val v  = BubbleView(this)
         setupDrag(v, lp) { if (MacroAccessibilityService.isPlaying) MacroAccessibilityService.instance?.stopPlayback() else if (isRecording) stopRecordingAndHide() else startRecording() }
         wm.addView(v, lp); bubbleView = v
+        showStatusPanel()
     }
 
+    private fun showStatusPanel() {
+        if (statusPanelView != null) return
+        val density = resources.displayMetrics.density
+        val panel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding((10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt())
+            background = GradientDrawable().apply {
+                setColor(Color.argb(225, 25, 30, 38))
+                cornerRadius = 12f * density
+                setStroke((1 * density).toInt(), Color.argb(150, 255, 255, 255))
+            }
+            visibility = View.GONE
+        }
+        val lp = baseLp((238 * density).toInt(), WindowManager.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            x = (92 * density).toInt()
+            y = (320 * density).toInt()
+        }
+        wm.addView(panel, lp)
+        statusPanelView = panel
+        statusPanelLp = lp
+    }
+
+    private fun refreshStatusPanel() {
+        val panel = statusPanelView ?: return
+        val bubble = bubbleView ?: return
+        val bubbleLp = bubble.layoutParams as? WindowManager.LayoutParams ?: return
+        val playing = MacroAccessibilityService.isPlaying
+        val recording = isRecording
+        if (!playing && !recording) {
+            panel.visibility = View.GONE
+            return
+        }
+        val density = resources.displayMetrics.density
+        panel.text = if (playing) {
+            "第 ${MacroAccessibilityService.currentStepNumber}/${MacroAccessibilityService.currentStepTotal} 步\n${MacroAccessibilityService.currentStepDescription}"
+        } else {
+            "正在录制操作\n已记录 ${MacroAccessibilityService.recordedSteps.size} 项"
+        }
+        panel.visibility = View.VISIBLE
+        val lp = statusPanelLp ?: return
+        val panelWidth = (238 * density).toInt()
+        val screenWidth = resources.displayMetrics.widthPixels
+        val bubbleWidth = bubble.width.takeIf { it > 0 } ?: (68 * density).toInt()
+        val rightX = bubbleLp.x + bubbleWidth + (8 * density).toInt()
+        lp.x = if (rightX + panelWidth < screenWidth) rightX else (bubbleLp.x - panelWidth - (8 * density).toInt()).coerceAtLeast(0)
+        lp.y = bubbleLp.y.coerceAtLeast(0)
+        runCatching { wm.updateViewLayout(panel, lp) }
+    }
+
+    private fun removeStatusPanel() {
+        statusPanelView?.let { runCatching { wm.removeView(it) } }
+        statusPanelView = null
+        statusPanelLp = null
+    }
     private fun removeBubble() {
         bubbleView?.let { runCatching { wm.removeView(it) }; bubbleView = null }
     }
