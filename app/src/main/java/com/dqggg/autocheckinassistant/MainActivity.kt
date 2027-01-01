@@ -309,7 +309,7 @@ private fun SettingsScreen(onScheduleChanged: (Boolean) -> Unit, onOpenAccessibi
                 if (workflowResult.isNotBlank()) Text("最近结果：$workflowResult", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。启用后调用安全空操作适配器，不会实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
+        ListItem(headlineContent = { Text("自动调度（约每 6 小时）") }, supportingContent = { Text("需要网络连接；WorkManager 会根据系统省电策略安排执行时间。网站仅检查入口连通性；零跑仅读取最近前台识别状态，不会自动启动应用或实际签到。") }, trailingContent = { Switch(checked = scheduled, onCheckedChange = { enabled -> scheduled = enabled; preferences.edit().putBoolean("periodic_schedule_enabled", enabled).apply(); onScheduleChanged(enabled) }) })
         HorizontalDivider()
         ListItem(headlineContent = { Text("零跑 App 无障碍识别") }, supportingContent = { Text("服务仅处理 com.dahua.leapmotor 的无障碍事件；用户主动录制/回放时读取控件语义并执行已录制的普通控件点击，不使用坐标，不操作车辆控制或支付等受保护项目。") })
         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("打开系统无障碍设置") }
