@@ -109,32 +109,37 @@ class MacroViewModel(app: Application) : AndroidViewModel(app) {
     fun createZeroRunTemplate(onDone: (Long) -> Unit = {}) {
         viewModelScope.launch {
             val existing = macrosWithSteps.value.firstOrNull { it.macro.name == "零跑自动签到" }
-            if (existing != null) {
-                onDone(existing.macro.id)
-                return@launch
-            }
             val target = "com.dahua.leapmotor"
+            // Only explicit sign-in states count as evidence. "赚能量" may be a
+            // persistent navigation label and must never be treated as success.
             val steps = listOf(
                 MacroStep(macroId = 0, stepIndex = 0, type = StepType.WAIT,
                     duration = 20000L, targetPackage = target, nodeText = "我的"),
                 MacroStep(macroId = 0, stepIndex = 1, type = StepType.TAP,
                     targetPackage = target, nodeText = "我的"),
                 MacroStep(macroId = 0, stepIndex = 2, type = StepType.WAIT,
-                    duration = 20000L, targetPackage = target, nodeText = "立即签到|赚能量"),
+                    duration = 20000L, targetPackage = target,
+                    nodeText = "立即签到|已签到|签到成功"),
                 MacroStep(macroId = 0, stepIndex = 3, type = StepType.TAP,
                     targetPackage = target, nodeText = "立即签到"),
                 MacroStep(macroId = 0, stepIndex = 4, type = StepType.WAIT,
                     duration = 30000L, targetPackage = target,
-                    nodeText = "签到成功|已签到|赚能量"),
-                MacroStep(macroId = 0, stepIndex = 5, type = StepType.BACK),
-                MacroStep(macroId = 0, stepIndex = 6, type = StepType.WAIT,
-                    duration = 15000L, targetPackage = target, nodeText = "赚能量")
+                    nodeText = "签到成功|已签到"),
+                MacroStep(macroId = 0, stepIndex = 5, type = StepType.BACK)
             )
-            val id = repo.saveMacro(
-                Macro(name = "零跑自动签到", description = "进入我的页面，执行签到并核验签到后的状态"),
-                steps
-            )
-            AppLogger.i("CheckIn", "已创建零跑自动签到流程：先进入我的，再签到并核验结果")
+            val id = if (existing == null) {
+                repo.saveMacro(
+                    Macro(name = "零跑自动签到", description = "进入我的页面；仅以明确的签到成功或已签到提示确认结果"),
+                    steps
+                )
+            } else {
+                repo.updateMacro(
+                    existing.macro.copy(description = "进入我的页面；仅以明确的签到成功或已签到提示确认结果"),
+                    steps
+                )
+                existing.macro.id
+            }
+            AppLogger.i("CheckIn", "零跑自动签到流程已更新：不再将「赚能量」作为成功依据")
             onDone(id)
         }
     }
