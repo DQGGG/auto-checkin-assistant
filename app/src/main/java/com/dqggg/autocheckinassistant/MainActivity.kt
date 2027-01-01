@@ -83,7 +83,24 @@ private fun AutoCheckinApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = { CheckinScheduler.runOnce(context); selected = 2; Toast.makeText(context, "检查任务已提交，请在「记录」页面查看结果。零跑 App 检查仅记录识别状态，不会自动启动或执行签到。", Toast.LENGTH_LONG).show() })
+                    0 -> OverviewScreen(platformCount = platforms.size, enabledCount = platforms.count { it.enabled }, onManagePlatforms = { selected = 1 }, onRunOnce = {
+                        val zeroRunEnabled = platforms.any { it.enabled && it.platformType == "零跑App" }
+                        if (zeroRunEnabled && !isZeroRunAccessibilityEnabled(context)) {
+                            Toast.makeText(context, "请先启用自动签到助手无障碍服务，才能检查零跑 App 前台状态。", Toast.LENGTH_LONG).show()
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } else if (zeroRunEnabled && context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor") == null) {
+                            Toast.makeText(context, "未检测到零跑 App，请先安装或更新零跑 App。", Toast.LENGTH_LONG).show()
+                        } else {
+                            CheckinScheduler.runOnce(context, if (zeroRunEnabled) 5 else 0)
+                            selected = 2
+                            if (zeroRunEnabled) {
+                                Toast.makeText(context, "正在打开零跑 App；请保持其在前台约 5 秒，随后在「记录」查看识别结果。本次只检查前台识别，不执行签到。", Toast.LENGTH_LONG).show()
+                                context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor")?.let(context::startActivity)
+                            } else {
+                                Toast.makeText(context, "检查任务已提交，请在「记录」页面查看结果。", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    })
                     1 -> PlatformsScreen(dao = dao, platforms = platforms)
                     2 -> RecordsScreen(records = records)
                     else -> SettingsScreen(onScheduleChanged = { enabled -> if (enabled) CheckinScheduler.enable(context) else CheckinScheduler.disable(context) }, onOpenAccessibilitySettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenOverlaySettings = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, onStartRecording = { if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先在系统无障碍设置中启用自动签到助手服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示，再开始录制。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App，请先安装或更新应用。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "record"); context.startActivity(launch) } } }, onStopRecording = { val prefs = context.getSharedPreferences("zero_run_accessibility", 0); if (prefs.getString("workflow_mode", "idle") == "record") { startZeroRunMode(context, "idle"); Toast.makeText(context, "已停止录制，步骤已保存在本机。", Toast.LENGTH_SHORT).show() } else { Toast.makeText(context, "当前没有正在进行的录制任务。", Toast.LENGTH_SHORT).show() } }, onReplay = { val steps = try { JSONArray(context.getSharedPreferences("zero_run_accessibility", 0).getString("workflow_steps", "[]")) } catch (_: Exception) { JSONArray() }; if (steps.length() == 0) Toast.makeText(context, "尚无可回放的录制步骤，请先录制。", Toast.LENGTH_LONG).show() else if (!isZeroRunAccessibilityEnabled(context)) { Toast.makeText(context, "请先启用无障碍服务。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } else if (!Settings.canDrawOverlays(context)) { Toast.makeText(context, "请先授权悬浮窗显示。", Toast.LENGTH_LONG).show(); context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) } else { val launch = context.packageManager.getLaunchIntentForPackage("com.dahua.leapmotor"); if (launch == null) Toast.makeText(context, "未检测到零跑 App。", Toast.LENGTH_LONG).show() else { startZeroRunMode(context, "replay"); context.startActivity(launch) } } })
