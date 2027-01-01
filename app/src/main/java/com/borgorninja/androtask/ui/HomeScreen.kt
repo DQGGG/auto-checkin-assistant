@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.borgorninja.androtask.AppLogger
 import com.borgorninja.androtask.FloatingOverlayService
 import com.borgorninja.androtask.MacroAccessibilityService
 import com.borgorninja.androtask.data.MacroWithSteps
