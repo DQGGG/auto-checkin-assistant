@@ -69,8 +69,8 @@ fun LogScreen(navController: NavController) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Debug Log", fontWeight = FontWeight.SemiBold)
-                        Text("${entries.size} entries", style = MaterialTheme.typography.labelSmall,
+                        Text("运行日志", fontWeight = FontWeight.SemiBold)
+                        Text("${entries.size} 条记录", style = MaterialTheme.typography.labelSmall,
                             color = OnBgVariant)
                     }
                 },
@@ -87,17 +87,17 @@ fun LogScreen(navController: NavController) {
                         Icon(
                             if (autoScroll) Icons.Default.VerticalAlignBottom
                             else Icons.Default.PauseCircle,
-                            "Auto-scroll",
+                            "自动滚动",
                             tint = if (autoScroll) Green400 else OnBgVariant
                         )
                     }
                     // Export
                     IconButton(onClick = { exportLog(context) }) {
-                        Icon(Icons.Default.Share, "Export", tint = OnBgVariant)
+                        Icon(Icons.Default.Share, "导出日志", tint = OnBgVariant)
                     }
                     // Clear
                     IconButton(onClick = { AppLogger.clear(); entries = emptyList() }) {
-                        Icon(Icons.Default.DeleteSweep, "Clear", tint = OnBgVariant)
+                        Icon(Icons.Default.DeleteSweep, "清空日志", tint = OnBgVariant)
                     }
                 }
             )
@@ -109,7 +109,7 @@ fun LogScreen(navController: NavController) {
             OutlinedTextField(
                 value         = filter,
                 onValueChange = { filter = it },
-                placeholder   = { Text("Filter by tag or message…", fontSize = 13.sp) },
+                placeholder   = { Text("搜索日志标签或内容…", fontSize = 13.sp) },
                 modifier      = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 singleLine    = true,
                 leadingIcon   = { Icon(Icons.Default.Search, null, modifier=Modifier.size(18.dp)) },
@@ -127,8 +127,8 @@ fun LogScreen(navController: NavController) {
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (entries.isEmpty()) "No log entries yet"
-                        else "No entries match \"$filter\"",
+                        if (entries.isEmpty()) "暂无运行日志"
+                        else "没有匹配“$filter”的日志",
                         color = OnBgVariant
                     )
                 }
@@ -213,19 +213,19 @@ private fun exportLog(context: Context) {
     try {
         val content = AppLogger.export()
         val ts      = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val file    = File(context.cacheDir, "androtask_log_$ts.txt")
+        val file    = File(context.cacheDir, "自动签到助手运行日志_$ts.txt")
         file.writeText(content)
         val uri: Uri = FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", file)
         val share = Intent(Intent.ACTION_SEND).apply {
             type      = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "AndroTask Debug Log $ts")
+            putExtra(Intent.EXTRA_SUBJECT, "自动签到助手运行日志 $ts")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(share, "Export log"))
+        context.startActivity(Intent.createChooser(share, "分享运行日志"))
     } catch (e: Exception) {
-        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
-        AppLogger.e("LogScreen", "Export failed: ${e.message}")
+        Toast.makeText(context, "日志导出失败：${e.message}", Toast.LENGTH_LONG).show()
+        AppLogger.e("LogScreen", "日志导出失败：${e.message}")
     }
 }
