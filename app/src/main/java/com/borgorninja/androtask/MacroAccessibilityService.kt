@@ -329,7 +329,7 @@ class MacroAccessibilityService : AccessibilityService() {
                                 putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
                             }
                             val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                            AppLogger.d("Dispatch", "TYPE_TEXT ok=$ok text=\"${step.text.take(30)}\"")
+                            AppLogger.d("Dispatch", "TYPE_TEXT ok=$ok; characters=${step.text.length}; content omitted")
                             if (!ok) isPlaying = false
                         } finally {
                             node.recycle()
