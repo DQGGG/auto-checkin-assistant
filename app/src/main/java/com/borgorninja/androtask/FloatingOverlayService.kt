@@ -36,9 +36,11 @@ class FloatingOverlayService : Service() {
         super.onCreate()
         AppLogger.i("Overlay", "Service created")
         val notif = buildNotif()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(NOTIF_ID, notif)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
         if (Settings.canDrawOverlays(this)) showBubble()
         else AppLogger.w("Overlay", "Draw-over-apps permission not granted — bubble not shown")
     }
