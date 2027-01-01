@@ -34,6 +34,10 @@ class MacroAlarmReceiver : BroadcastReceiver() {
             try {
                 val mws = AppDatabase.getDatabase(context).macroDao().getMacroWithSteps(macroId)
                     ?: return@launch
+                if (!mws.macro.isEnabled) {
+                    AppLogger.i("Schedule", "Skipped disabled macro: " + mws.macro.name)
+                    return@launch
+                }
                 // Android restricts background activity launches. Notify the user and start
                 // only after they tap the notification, when the app is foregrounded.
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
