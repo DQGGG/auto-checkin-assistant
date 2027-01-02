@@ -46,6 +46,7 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         AppLogger.i("Overlay", "Service created")
         val notif = buildNotif()
@@ -75,6 +76,7 @@ class FloatingOverlayService : Service() {
         statusHandler.removeCallbacks(statusRefresh)
         MacroAccessibilityService.isRecording = false
         removeStatusPanel(); removeBubble(); removeOverlay(); hideCoordPicker()
+        if (instance === this) instance = null
         AppLogger.i("Overlay", "Service destroyed")
         super.onDestroy()
     }
@@ -107,8 +109,15 @@ class FloatingOverlayService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun refreshNotif() =
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, buildNotif())
+    fun refreshStatusNotification() {
+        if (!::wm.isInitialized) return
+        runCatching {
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIF_ID, buildNotif())
+        }.onFailure { AppLogger.w("Overlay", "Notification refresh failed: ${it.message}") }
+    }
+
+    private fun refreshNotif() = refreshStatusNotification()
 
     // ── Bubble ────────────────────────────────────────────────────────────────
     private fun showBubble() {
@@ -459,6 +468,8 @@ class FloatingOverlayService : Service() {
     }
 
     companion object {
+        @Volatile var instance: FloatingOverlayService? = null
+            private set
         private const val NOTIF_ID       = 1337
         const val CMD                    = "command"
         const val CMD_START              = "start_record"
