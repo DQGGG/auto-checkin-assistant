@@ -165,6 +165,7 @@ class MacroAccessibilityService : AccessibilityService() {
                 ))
                 lastRecordedAt = now
                 AppLogger.i("Record", "已捕获语义操作 type=${event.eventType} 控件=" + (viewId.ifBlank { nodeText.ifBlank { description } }) + "；当前步骤数=${recordedSteps.size}")
+                FloatingOverlayService.instance?.refreshStatusNotification()
             } finally {
                 descendantSelector?.recycle()
             }
@@ -199,6 +200,7 @@ class MacroAccessibilityService : AccessibilityService() {
         currentStepNumber = 0
         currentStepTotal = steps.size
         currentStepDescription = "正在准备任务"
+        FloatingOverlayService.instance?.refreshStatusNotification()
         if (steps.any { it.targetPackage == "com.dahua.leapmotor" }) {
             AppLogger.i("CheckIn", "本次零跑签到任务已启动，正在核验当前页面状态")
         }
@@ -232,6 +234,7 @@ class MacroAccessibilityService : AccessibilityService() {
                         }
                         currentStepNumber = i + 1
                         currentStepDescription = describeStep(step)
+                        FloatingOverlayService.instance?.refreshStatusNotification()
                         val delayMs = step.delayBefore.coerceAtLeast(0L)
                         if (delayMs > 0) { AppLogger.d("Play", "Delay ${delayMs}ms"); delay(delayMs) }
                         if (!isPlaying) {
@@ -255,6 +258,7 @@ class MacroAccessibilityService : AccessibilityService() {
                 currentStepDescription = if (playbackCompleted) "任务执行结束" else "任务已停止或中断"
                 currentStepNumber = 0
                 currentStepTotal = 0
+                FloatingOverlayService.instance?.refreshStatusNotification()
                 releaseWakeLock()
             }
         }
@@ -279,7 +283,11 @@ class MacroAccessibilityService : AccessibilityService() {
             StepType.VOLUME_DOWN -> "调低音量"
         }
     }
-    fun stopPlayback() { isPlaying = false; AppLogger.i("Play", "stopPlayback() called") }
+    fun stopPlayback() {
+        isPlaying = false
+        FloatingOverlayService.instance?.refreshStatusNotification()
+        AppLogger.i("Play", "stopPlayback() called")
+    }
     fun replayStep(step: MacroStep) { scope.launch { dispatchStep(step, 1f, 1f, 1f) } }
 
     // ── Gesture dispatch ──────────────────────────────────────────────────────
